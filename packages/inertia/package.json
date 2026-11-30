@@ -32,10 +32,10 @@
     "clean": "rm -rf dist .wireit"
   },
   "devDependencies": {
-    "@fastify/middie": "^9.3.6",
+    "@fastify/middie": "^9.4.0",
     "@forinda/kickjs": "workspace:*",
     "@swc/core": "^1.16.22",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/supertest": "^7.2.1",
     "express": "^5.3.0",
     "fastify": "^5.12.8",
@@ -43,7 +43,7 @@
     "reflect-metadata": "^0.2.2",
     "supertest": "^7.3.2",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "@forinda/kickjs": ">=10.0.0"
