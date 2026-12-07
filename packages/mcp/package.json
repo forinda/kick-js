@@ -60,13 +60,13 @@
     "@modelcontextprotocol/server": "^2.4.0",
     "@swc/core": "^1.16.22",
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/supertest": "^7.2.1",
     "express": "^5.3.0",
     "supertest": "^7.3.2",
     "typescript": "^7.0.2",
     "unplugin-swc": "^2.0.0",
-    "vitest": "^5.1.0",
+    "vitest": "^5.1.2",
     "zod": "^4.6.7"
   },
   "publishConfig": {
