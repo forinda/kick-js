@@ -1,5 +1,6 @@
 @import docsLayout from '~/layouts/docs.tscl'
 @import copyButton from '@clarusjs/theme-docs/copy.tscl'
+@import codeTabs from '@clarusjs/theme-docs/code-tabs.tscl'
 @import '~/styles/home.css'
 
 <docsLayout [title]="'KickJS — Modern type-safe backend framework, powered by Vite'">
@@ -20,7 +21,18 @@
         <a class="button ghost" href="/guide/what-is-kickjs">Why KickJS?</a>
         <a class="button ghost" href="https://github.com/forinda/kick-js">GitHub</a>
       </p>
-      <div class="install"><code tabindex="0" verbatim>pnpm dlx @forinda/kickjs-cli new my-api</code><copyButton attach="interaction" [label]="'install'" /></div>
+      {{-- The same tabs as the guide's commands: picking a package manager here picks it on every page. --}}
+      <div class="install code-group" style="--tabs: 4" data-sync="pm">
+        <input type="radio" name="hero-pm" id="hero-pm-0" checked /><label for="hero-pm-0">pnpm</label>
+        <div class="code-block language-sh"><pre tabindex="0"><code verbatim>pnpm dlx @forinda/kickjs-cli new my-api</code></pre><copyButton attach="interaction" [label]="'pnpm'" /></div>
+        <input type="radio" name="hero-pm" id="hero-pm-1" /><label for="hero-pm-1">npm</label>
+        <div class="code-block language-sh"><pre tabindex="0"><code verbatim>npx @forinda/kickjs-cli new my-api</code></pre><copyButton attach="interaction" [label]="'npm'" /></div>
+        <input type="radio" name="hero-pm" id="hero-pm-2" /><label for="hero-pm-2">yarn</label>
+        <div class="code-block language-sh"><pre tabindex="0"><code verbatim>yarn dlx @forinda/kickjs-cli new my-api</code></pre><copyButton attach="interaction" [label]="'yarn'" /></div>
+        <input type="radio" name="hero-pm" id="hero-pm-3" /><label for="hero-pm-3">bun</label>
+        <div class="code-block language-sh"><pre tabindex="0"><code verbatim>bunx @forinda/kickjs-cli new my-api</code></pre><copyButton attach="interaction" [label]="'bun'" /></div>
+        <codeTabs />
+      </div>
     </div>
     <div class="hero-code">
       <p class="code-header"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span><span class="code-file">src/index.ts</span></p>

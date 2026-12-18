@@ -1,5 +1,12 @@
+/* KickJS type, self-hosted (Fontsource, pinned): Geist for text, Bricolage Grotesque for headings, JetBrains Mono for code. */
+@import '@fontsource-variable/geist/index.css';
+@import '@fontsource-variable/bricolage-grotesque/index.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
 /* KickJS brand on the docs theme: electric blue accent (was --vp-c-brand-1). */
 :root {
+  --ui-font: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --ui-font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --heading-font: 'Bricolage Grotesque Variable', 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --ui-accent: #3b82f6;
   --line-highlight: rgba(59, 130, 246, 0.08);
 }
@@ -14,4 +21,8 @@
 /* The home page is wider than a docs page (the theme caps content at 760px). */
 main.content:has(> .home) {
   max-width: 1280px;
+}
+/* Headings in the display face close up a little, as on the VitePress site. */
+:is(h1, h2, h3) {
+  letter-spacing: -0.02em;
 }

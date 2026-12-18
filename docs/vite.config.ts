@@ -6,8 +6,12 @@ import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 const gaId = process.env.DOCS_GA_ID
 
 export default defineConfig({
+  // Fonts stay files: inlined as data: URIs they would load with the CSS on every page, used or not.
+  build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },
   plugins: [
     themeDocs({
+      // The footer with the licence and copyright links (the theme's takes plain text).
+      components: { footer: '/src/theme/footer.tscl' },
       llms: {
         title: 'KickJS',
         summary:

@@ -61,6 +61,4 @@ export const theme: ThemeConfig = {
   search: true,
   editLink: 'https://github.com/forinda/kick-js/edit/main/docs/src/pages/:file',
   pages,
-  footer:
-    'Released under the MIT License. Built with TypeScript — runs on Express, Fastify, or h3.',
 }

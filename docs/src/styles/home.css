@@ -49,6 +49,11 @@
   border-radius: 50%;
   background: var(--kick-green);
 }
+.hero h1,
+.hero-text,
+.feature h2 {
+  font-family: var(--heading-font);
+}
 .hero h1 {
   font-size: 4.4rem;
   font-weight: 800;
@@ -108,26 +113,9 @@
   border-color: var(--accent);
 }
 .install {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   max-width: 420px;
   margin-top: 20px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  border: 1px solid var(--rule);
-  background: var(--soft);
-  font-family: var(--mono);
-  font-size: 0.875rem;
-}
-.install code {
-  white-space: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  background: none;
-  padding: 0;
+  text-align: left;
 }
 .hero-code {
   flex: 1;
@@ -270,7 +258,7 @@
   .hero-code { width: 100%; text-align: left; }
   .hero h1 { font-size: 3rem; }
   .actions { justify-content: center; }
-  .install { margin-inline: auto; text-align: left; }
+  .install { margin-inline: auto; }
   .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .feature:not(:nth-child(3n)) { border-right: 0; }
   .feature:nth-child(odd) { border-right: 1px solid var(--rule); }
