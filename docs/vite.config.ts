@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import clarusjs from 'clarusjs/vite'
-import markdown from '@clarusjs/content'
+import markdown, { vitepressSlugify } from '@clarusjs/content'
 import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 
 const gaId = process.env.DOCS_GA_ID
@@ -55,6 +55,8 @@ export default defineConfig({
       },
       sources: [
         markdown({
+          // VitePress's heading ids, so links into the old site keep their anchors.
+          slugify: vitepressSlugify,
           layout: '/src/layouts/docs.tscl',
           components: '/src/components',
           container: { tag: 'callout', from: '@clarusjs/theme-docs/callout.tscl' },
