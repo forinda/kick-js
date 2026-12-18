@@ -52,17 +52,17 @@ This guide helps AI agents (Claude, Copilot, etc.) work effectively on the KickJ
 
 ### Configuration
 
-| What                      | Where                               |
-| ------------------------- | ----------------------------------- |
-| TypeScript base config    | `tsconfig.base.json`                |
-| Turbo build orchestration | `turbo.json`                        |
-| oxfmt / oxlint config     | `.oxfmtrc.json`, `.oxlintrc.json`   |
-| Vitest config             | `vitest.config.ts`                  |
-| Pre-commit hook           | `lefthook.yml`                      |
-| VitePress config          | `docs/.vitepress/config.mts`        |
-| CI pipeline               | `.github/workflows/ci.yml`          |
-| Release pipeline          | `.github/workflows/release.yml`     |
-| Docs deploy               | `.github/workflows/deploy-docs.yml` |
+| What                      | Where                                                        |
+| ------------------------- | ------------------------------------------------------------ |
+| TypeScript base config    | `tsconfig.base.json`                                         |
+| Turbo build orchestration | `turbo.json`                                                 |
+| oxfmt / oxlint config     | `.oxfmtrc.json`, `.oxlintrc.json`                            |
+| Vitest config             | `vitest.config.ts`                                           |
+| Pre-commit hook           | `lefthook.yml`                                               |
+| Docs site config          | `docs/vite.config.ts`, sidebar in `docs/src/sidebar-data.ts` |
+| CI pipeline               | `.github/workflows/ci.yml`                                   |
+| Release pipeline          | `.github/workflows/release.yml`                              |
+| Docs deploy               | `.github/workflows/deploy-docs.yml`                          |
 
 ### Reference Implementations
 
@@ -88,7 +88,7 @@ When adding new features, use these as templates:
 - [ ] Add to `packages/kickjs/package.json` exports map
 - [ ] Add re-export to `packages/kickjs/src/http/index.ts` (+ `src/index.ts` if public — the root index is selective)
 - [ ] Add docs page at `docs/guide/<name>.md`
-- [ ] Add to sidebar in `docs/.vitepress/config.mts`
+- [ ] Add to sidebar in `docs/src/sidebar-data.ts`
 - [ ] Run `pnpm build && pnpm test`
 
 ### New Package
@@ -115,7 +115,7 @@ When adding new features, use these as templates:
 
 - [ ] Edit markdown files in `docs/`
 - [ ] Use **relative links** for internal references (e.g., `./getting-started` not `/guide/getting-started`)
-- [ ] Update sidebar in `docs/.vitepress/config.mts` if adding new pages
+- [ ] Update sidebar in `docs/src/sidebar-data.ts` if adding new pages
 - [ ] Update versioned docs in `docs/versions/` if modifying existing pages
 - [ ] Run `pnpm docs:build` to verify
 
@@ -138,7 +138,7 @@ Design docs, specs, plans, and experiment write-ups are working material, not pu
 - Changed API/options → update the relevant docs page
 - Completed roadmap item → set its `Status:` to `shipped` in `docs/guide/roadmap.md`
 
-Do NOT consider a feature complete until its docs are written and the sidebar is updated in `docs/.vitepress/config.mts`.
+Do NOT consider a feature complete until its docs are written and the sidebar is updated in `docs/src/sidebar-data.ts`.
 
 ## Mandatory: Use the CLI for Examples
 
@@ -210,7 +210,7 @@ Top-level `modulesDir`, `defaultRepo`, `pluralize`, `schemaDir` are deprecated �
 1. **Don't use absolute links in docs** — breaks versioning and i18n
 2. **Don't bump package versions manually** — write a changeset (`pnpm changeset`); the release workflow handles the bump + publish via npm trusted publishers. See `RELEASE.md`.
 3. **Don't forget `pnpm format`** — pre-commit hook will reject unformatted code
-4. **Don't add to `.gitignore` without `**/`prefix** — patterns like`.vitepress/` only match at root
+4. **Don't add to `.gitignore` without `**/`prefix** — patterns like`.clarusjs/` only match at root
 5. **Don't manually publish packages** — the changesets release workflow (see `RELEASE.md`) is the only sanctioned publish path. `pnpm -r publish` and `pnpm --filter='./packages/*' publish` both bypass version PRs + npm trusted-publisher OIDC and will fail (or worse, succeed without provenance).
 6. **Don't skip `Container.reset()` in tests** — decorators register against the global container
 7. **Don't import from `dist/`** — use workspace package names (`@forinda/kickjs`)

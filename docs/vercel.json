@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "pnpm build",
-  "outputDirectory": ".vitepress/dist",
+  "outputDirectory": "dist/client",
   "framework": null
 }

@@ -35,8 +35,6 @@
     "**/node_modules/",
     "packages/devtools/public/",
     "packages/lint/dist-test/",
-    "**/.vitepress/dist/",
-    "**/.vitepress/cache/",
     "docs/",
     "examples/",
     "tutorials/",

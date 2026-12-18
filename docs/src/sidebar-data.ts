@@ -1,4 +1,4 @@
-// The VitePress sidebars, unchanged (copied from .vitepress/config.mts); src/nav.ts converts them.
+// The sidebars, one per section; src/nav.ts turns them into the theme's sections and groups. New pages go here.
 const guideSidebar = [
   {
     text: 'Support',

@@ -16,8 +16,6 @@ yarn-error.log*
 .turbo/
 *.log
 *.tsbuildinfo
-**/.vitepress/dist/
-**/.vitepress/cache/
 RELEASE_NOTES_*.md
 benchmark-results.json
 benchmarks/results.json
