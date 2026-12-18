@@ -3,10 +3,12 @@
 @import '~/styles/home.css'
 
 <docsLayout [title]="'KickJS — Modern type-safe backend framework, powered by Vite'">
+  <div class="home">
   <section class="hero">
+    <div class="hero-bg" aria-hidden="true"></div>
     <div class="hero-content">
-      <p class="hero-badge">Open Source · MIT Licensed</p>
-      <h1>Kick<span class="accent">JS</span></h1>
+      <p class="hero-badge"><span class="badge-dot"></span>Open Source · MIT Licensed</p>
+      <h1>Kick<span class="hero-accent">JS</span></h1>
       <p class="hero-text">Modern type-safe backend framework, powered by Vite.</p>
       <p class="hero-tagline">
         Built for developer experience, and pluggable as you need: database, jobs, real-time, AI and a typed client
@@ -21,29 +23,30 @@
       <div class="install"><code tabindex="0" verbatim>pnpm dlx @forinda/kickjs-cli new my-api</code><copyButton attach="interaction" [label]="'install'" /></div>
     </div>
     <div class="hero-code">
-      <p class="code-title">src/index.ts</p>
-      <pre tabindex="0"><code verbatim lang="ts">import { bootstrap } from '@forinda/kickjs'
-import { fastifyRuntime } from '@forinda/kickjs/fastify'
-import { modules } from './modules'
+      <p class="code-header"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span><span class="code-file">src/index.ts</span></p>
+      <pre class="code-body" tabindex="0"><span class="hl-keyword">import</span> &#123; bootstrap &#125; <span class="hl-keyword">from</span> <span class="hl-string">'&#64;forinda/kickjs'</span>
+<span class="hl-keyword">import</span> &#123; fastifyRuntime &#125; <span class="hl-keyword">from</span> <span class="hl-string">'&#64;forinda/kickjs/fastify'</span>
+<span class="hl-keyword">import</span> &#123; modules &#125; <span class="hl-keyword">from</span> <span class="hl-string">'./modules'</span>
 
-export const app = await bootstrap({
+<span class="hl-keyword">export const</span> app = <span class="hl-keyword">await</span> bootstrap(&#123;
   modules,
-  runtime: fastifyRuntime(), // or h3Runtime(), or Express
-})</code></pre>
+  runtime: <span class="hl-fn">fastifyRuntime</span>(), <span class="hl-comment">// or h3Runtime(), or Express</span>
+&#125;)</pre>
     </div>
   </section>
   <section class="features" aria-label="Features">
-    <a class="feature" href="/guide/http-runtimes"><span class="icon" aria-hidden="true">🔌</span><h2>Pluggable HTTP Runtimes</h2><p>Run on Express, Fastify, or h3 — swap the engine in one line. Controllers, DI, and decorators never change.</p><span class="more">Choose an engine →</span></a>
-    <a class="feature" href="/guide/decorators"><span class="icon" aria-hidden="true">🎯</span><h2>Decorator-Driven DI</h2><p>&#64;Controller, &#64;Service, &#64;Inject, &#64;Cron, &#64;Job — familiar patterns from Spring Boot and NestJS, with a zero-dependency DI container.</p><span class="more">Explore decorators →</span></a>
-    <a class="feature" href="/guide/database"><span class="icon" aria-hidden="true">🗄️</span><h2>First-Class Database</h2><p>kick/db — code-first schema, fully typed queries, and migrations for PostgreSQL, SQLite, and MySQL. No ORM lock-in.</p><span class="more">Model your data →</span></a>
-    <a class="feature" href="/guide/typegen"><span class="icon" aria-hidden="true">🧬</span><h2>End-to-End Type Safety</h2><p>Typegen makes Ctx&lt;KickRoutes.X> resolve params, body, and query from your routes — caught at compile time, never drifting.</p><span class="more">See typegen →</span></a>
-    <a class="feature" href="/guide/file-uploads"><span class="icon" aria-hidden="true">📤</span><h2>Uploads on Any Engine</h2><p>&#64;FileUpload → ctx.file / ctx.files with the same Multer shape on Express, Fastify, and h3. kick add upload wires the driver.</p><span class="more">Handle files →</span></a>
-    <a class="feature" href="/guide/swagger"><span class="icon" aria-hidden="true">📚</span><h2>OpenAPI &amp; Swagger</h2><p>Generate an OpenAPI spec plus Swagger UI and ReDoc straight from your decorators — docs that stay in sync with code.</p><span class="more">Document your API →</span></a>
-    <a class="feature" href="/guide/websockets"><span class="icon" aria-hidden="true">🔁</span><h2>Real-Time Built In</h2><p>WebSockets, Socket.IO, and Server-Sent Events are first-class — rooms, heartbeats, and ctx.sse() out of the box.</p><span class="more">Go real-time →</span></a>
-    <a class="feature" href="/guide/cron"><span class="icon" aria-hidden="true">⏱️</span><h2>Jobs &amp; Schedules</h2><p>Background queues over BullMQ, RabbitMQ, or Kafka, plus &#64;Cron scheduling — the same decorator ergonomics as your routes.</p><span class="more">Run background work →</span></a>
-    <a class="feature" href="/guide/validation"><span class="icon" aria-hidden="true">✅</span><h2>Validation, Your Way</h2><p>Zod, Valibot, or Yup behind one KickSchema interface — env, request bodies, and OpenAPI all flow through it.</p><span class="more">Validate inputs →</span></a>
-    <a class="feature" href="/guide/hmr"><span class="icon" aria-hidden="true">⚡</span><h2>Vite-Powered Dev</h2><p>Zero-downtime hot reload via Vite. Database connections, Redis, and WebSocket state survive code changes.</p><span class="more">Feel the HMR →</span></a>
-    <a class="feature" href="/guide/cli-commands"><span class="icon" aria-hidden="true">🛠</span><h2>CLI That Scaffolds Everything</h2><p>kick new, kick g module (REST or minimal), kick add, kick doctor — scaffold an entire feature in seconds.</p><span class="more">Use the CLI →</span></a>
-    <a class="feature" href="/guide/adapters"><span class="icon" aria-hidden="true">🧩</span><h2>Pluggable Everything</h2><p>Auth, mail, caching, notifications, OpenTelemetry — every subsystem is an interface. You pick the implementation.</p><span class="more">Build adapters →</span></a>
+    <a class="feature" href="/guide/http-runtimes"><span class="feature-icon" aria-hidden="true">🔌</span><h2>Pluggable HTTP Runtimes</h2><p>Run on Express, Fastify, or h3 — swap the engine in one line. Controllers, DI, and decorators never change.</p><span class="feature-link">Choose an engine →</span></a>
+    <a class="feature" href="/guide/decorators"><span class="feature-icon" aria-hidden="true">🎯</span><h2>Decorator-Driven DI</h2><p>&#64;Controller, &#64;Service, &#64;Inject, &#64;Cron, &#64;Job — familiar patterns from Spring Boot and NestJS, with a zero-dependency DI container.</p><span class="feature-link">Explore decorators →</span></a>
+    <a class="feature" href="/guide/database"><span class="feature-icon" aria-hidden="true">🗄️</span><h2>First-Class Database</h2><p>kick/db — code-first schema, fully typed queries, and migrations for PostgreSQL, SQLite, and MySQL. No ORM lock-in.</p><span class="feature-link">Model your data →</span></a>
+    <a class="feature" href="/guide/typegen"><span class="feature-icon" aria-hidden="true">🧬</span><h2>End-to-End Type Safety</h2><p>Typegen makes Ctx&lt;KickRoutes.X> resolve params, body, and query from your routes — caught at compile time, never drifting.</p><span class="feature-link">See typegen →</span></a>
+    <a class="feature" href="/guide/file-uploads"><span class="feature-icon" aria-hidden="true">📤</span><h2>Uploads on Any Engine</h2><p>&#64;FileUpload → ctx.file / ctx.files with the same Multer shape on Express, Fastify, and h3. kick add upload wires the driver.</p><span class="feature-link">Handle files →</span></a>
+    <a class="feature" href="/guide/swagger"><span class="feature-icon" aria-hidden="true">📚</span><h2>OpenAPI &amp; Swagger</h2><p>Generate an OpenAPI spec plus Swagger UI and ReDoc straight from your decorators — docs that stay in sync with code.</p><span class="feature-link">Document your API →</span></a>
+    <a class="feature" href="/guide/websockets"><span class="feature-icon" aria-hidden="true">🔁</span><h2>Real-Time Built In</h2><p>WebSockets, Socket.IO, and Server-Sent Events are first-class — rooms, heartbeats, and ctx.sse() out of the box.</p><span class="feature-link">Go real-time →</span></a>
+    <a class="feature" href="/guide/cron"><span class="feature-icon" aria-hidden="true">⏱️</span><h2>Jobs &amp; Schedules</h2><p>Background queues over BullMQ, RabbitMQ, or Kafka, plus &#64;Cron scheduling — the same decorator ergonomics as your routes.</p><span class="feature-link">Run background work →</span></a>
+    <a class="feature" href="/guide/validation"><span class="feature-icon" aria-hidden="true">✅</span><h2>Validation, Your Way</h2><p>Zod, Valibot, or Yup behind one KickSchema interface — env, request bodies, and OpenAPI all flow through it.</p><span class="feature-link">Validate inputs →</span></a>
+    <a class="feature" href="/guide/hmr"><span class="feature-icon" aria-hidden="true">⚡</span><h2>Vite-Powered Dev</h2><p>Zero-downtime hot reload via Vite. Database connections, Redis, and WebSocket state survive code changes.</p><span class="feature-link">Feel the HMR →</span></a>
+    <a class="feature" href="/guide/cli-commands"><span class="feature-icon" aria-hidden="true">🛠</span><h2>CLI That Scaffolds Everything</h2><p>kick new, kick g module (REST or minimal), kick add, kick doctor — scaffold an entire feature in seconds.</p><span class="feature-link">Use the CLI →</span></a>
+    <a class="feature" href="/guide/adapters"><span class="feature-icon" aria-hidden="true">🧩</span><h2>Pluggable Everything</h2><p>Auth, mail, caching, notifications, OpenTelemetry — every subsystem is an interface. You pick the implementation.</p><span class="feature-link">Build adapters →</span></a>
   </section>
+  </div>
 </docsLayout>

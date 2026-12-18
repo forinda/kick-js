@@ -1,4 +1,5 @@
 @import docsTheme from '@clarusjs/theme-docs/layout.tscl'
+@import '~/styles/site.css'
 <script lang="ts">
   import { theme } from '~/nav.ts'
   import type { Heading } from '@clarusjs/theme-docs/nav.ts'

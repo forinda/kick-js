@@ -1,0 +1,17 @@
+/* KickJS brand on the docs theme: electric blue accent (was --vp-c-brand-1). */
+:root {
+  --ui-accent: #3b82f6;
+  --line-highlight: rgba(59, 130, 246, 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --ui-accent: #60a5fa;
+  }
+}
+:root[data-theme='dark'] {
+  --ui-accent: #60a5fa;
+}
+/* The home page is wider than a docs page (the theme caps content at 760px). */
+main.content:has(> .home) {
+  max-width: 1280px;
+}
