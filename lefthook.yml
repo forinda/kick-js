@@ -26,10 +26,10 @@ pre-commit:
   commands:
     # Format check via oxfmt (Rust, ~30× faster than prettier). The
     # `glob:` filter scopes the run to staged source + markdown
-    # (VitePress docs, README, articles), mirroring the
+    # (docs, README, articles), mirroring the
     # `format:check` script.
     format:
-      glob: '{packages/*/src/*.{ts,tsx,js,mjs,cjs},packages/*/src/**/*.{ts,tsx,js,mjs,cjs},packages/*/__tests__/*.{ts,tsx},packages/*/__tests__/**/*.{ts,tsx},packages/*/spa/src/*.{ts,tsx},packages/*/spa/src/**/*.{ts,tsx},docs/**/*.md,docs/.vitepress/**/*.{ts,mts,vue},tutorials/**/*.md,scripts/*.{ts,js,mjs},*.md}'
+      glob: '{packages/*/src/*.{ts,tsx,js,mjs,cjs},packages/*/src/**/*.{ts,tsx,js,mjs,cjs},packages/*/__tests__/*.{ts,tsx},packages/*/__tests__/**/*.{ts,tsx},packages/*/spa/src/*.{ts,tsx},packages/*/spa/src/**/*.{ts,tsx},docs/**/*.md,docs/*.ts,docs/src/**/*.ts,tutorials/**/*.md,scripts/*.{ts,js,mjs},*.md}'
       # CHANGELOGs are changesets-generated and oxfmt-ignored (.oxfmtrc).
       # Without this exclude, the release bot's version commit stages ONLY
       # changelogs, oxfmt sees zero unignored targets, exits 2, and the
@@ -40,11 +40,9 @@ pre-commit:
     # repo). Runs only when a TS file under packages/ is staged so
     # markdown-only or example-only commits skip lint.
     #
-    # `docs/.vitepress/**` is deliberately NOT here. `.oxlintrc.json`
-    # ignores `docs/`, so staging only theme files handed oxlint a list it
-    # ignored entirely — it found zero targets and exited 1, failing the
-    # commit. Any docs-only change that touched the VitePress theme could
-    # not be committed.
+    # `docs/**` is deliberately NOT here. `.oxlintrc.json` ignores `docs/`,
+    # so staging only docs files would hand oxlint a list it ignores
+    # entirely — zero targets, exit 1, a failed commit.
     lint:
       glob: '{packages/*/src/*.{ts,tsx},packages/*/src/**/*.{ts,tsx},packages/*/__tests__/*.{ts,tsx},packages/*/__tests__/**/*.{ts,tsx},packages/*/spa/src/*.{ts,tsx},packages/*/spa/src/**/*.{ts,tsx},scripts/*.ts}'
       run: pnpm exec oxlint {staged_files}

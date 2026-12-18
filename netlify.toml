@@ -1,18 +1,18 @@
 # Netlify config for the docs site (repo-root file so it's read regardless of
 # UI settings). `base = "docs"` builds the docs workspace package; the command
-# runs through pnpm so the workspace-local `vitepress` bin resolves.
+# runs through pnpm so the workspace-local `vite` bin resolves (clarusjs builds
+# the site into dist/client).
 #
-# The config defaults (base "/", hostname kickjs.app) are correct for this
-# deploy, so no DOCS_BASE/DOCS_HOSTNAME env is needed. In the Netlify UI, leave
+# In the Netlify UI, leave
 # "Base directory", "Build command" and "Publish directory" blank so this file
 # is authoritative.
 [build]
   base = "docs"
   command = "pnpm build"
-  publish = ".vitepress/dist"
+  publish = "dist/client"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "24"
 
 # The site answers on kickjs.netlify.app as well as kickjs.app, and an
 # identical copy of every page on a second host is a duplicate a crawler has to

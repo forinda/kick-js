@@ -1,0 +1,11 @@
+{{--
+  guide/views was one page; its sections now have pages of their own. A link to an old section (/guide/views#fragments)
+  lands there: this sends the reader on.
+--}}
+<script inline>
+  (function () {
+    var moved = {"templates":"/guide/views/syntax","interpolation":"/guide/views/syntax#interpolation","expressions":"/guide/views/syntax#expressions","control-flow":"/guide/views/syntax#control-flow","comments-and-literal-text":"/guide/views/syntax#comments-and-literal-text","attributes-and-bindings":"/guide/views/attributes#attributes-and-bindings","escaping-and-what-s-refused":"/guide/views/attributes#escaping-and-what-s-refused","layouts":"/guide/views/layouts","dashboards-layouts-by-folder-and-a-base-layout":"/guide/views/layouts#dashboards-layouts-by-folder-and-a-base-layout","stacks":"/guide/views/layouts#stacks","components":"/guide/views/components","scoped-slots":"/guide/views/components#scoped-slots","dynamic-components":"/guide/views/components#dynamic-components","components-with-a-script":"/guide/views/client-scripts","toast-messages":"/guide/views/client-scripts#toast-messages","snippets":"/guide/views/snippets","pipes":"/guide/views/pipes","links-to-routes":"/guide/views/pipes#links-to-routes","your-own-pipes":"/guide/views/pipes#your-own-pipes","forms":"/guide/views/forms","checking-in-the-browser":"/guide/views/forms#checking-in-the-browser","your-own-validators":"/guide/views/forms#your-own-validators","your-own-checks":"/guide/views/forms#your-own-checks","shared-data":"/guide/views/shared-data","assets":"/guide/views/assets","partials-and-htmx":"/guide/views/htmx","fragments":"/guide/views/htmx#fragments","emails-pdfs-and-tests":"/guide/views/emails-and-errors#emails-pdfs-and-tests","error-pages":"/guide/views/emails-and-errors#error-pages","the-edge":"/guide/views/edge","typed-render-data":"/guide/views/typed-render-data","formatting-and-checking":"/guide/views/tooling#formatting-and-checking","editor-support":"/guide/views/tooling#editor-support","options":"/guide/views/options"};
+    var to = moved[decodeURIComponent(location.hash.slice(1))];
+    if (to) location.replace(to);
+  })()
+</script>

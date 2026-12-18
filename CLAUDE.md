@@ -51,14 +51,14 @@ packages/               # Workspace packages (@forinda/kickjs* on npm unless pri
   ai/ mcp/ ws/ queue/
   cli-kit/ lint/ vscode-extension/
 scripts/                # benchmarks, bundle-size check, Bun smoke test, docs snapshot/translate
-docs/                   # VitePress documentation site
+docs/                   # documentation site (clarusjs + @clarusjs/theme-docs)
 ```
 
 ## Package Manager & Build
 
 - **pnpm** — always use `pnpm`, never npm/yarn
 - **Turbo** — orchestrates builds with dependency-aware caching
-- **tsdown** — builds the library packages (`tsdown.config.ts`: ESM, `dts: true`, runtime deps in `external`); `vscode-extension` and `devtools/spa` use Vite, `docs` uses VitePress
+- **tsdown** — builds the library packages (`tsdown.config.ts`: ESM, `dts: true`, runtime deps in `external`); `vscode-extension` and `devtools/spa` use Vite, `docs` uses clarusjs (a Vite plugin)
 - **Vitest** — test runner with SWC for decorator support
 
 ## Code Style
@@ -325,7 +325,7 @@ pnpm release:exit:pre               # exit pre-release mode
 ## CI/CD
 
 - **ci.yml** — build, typecheck, test, format on push to main/dev and PRs
-- **deploy-docs.yml** — build and deploy VitePress on push to main
+- **deploy-docs.yml** — build the docs on push to main; the GitHub Pages copy only redirects to kickjs.app
 - **release.yml** — runs on push to `main` (or `workflow_dispatch`): opens / updates a "Version Packages" PR when changesets are pending, then publishes via npm trusted-publisher OIDC when that PR merges
 
 ## Commit Conventions

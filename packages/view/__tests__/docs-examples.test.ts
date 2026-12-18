@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { parse } from '../src/parse/template'
 
 // The overview and every page under docs/guide/views/.
-const DOCS = resolve(import.meta.dirname, '../../../docs/guide')
+const DOCS = resolve(import.meta.dirname, '../../../docs/src/pages/guide')
 const pages = [
   join(DOCS, 'views.md'),
   ...readdirSync(join(DOCS, 'views'))
