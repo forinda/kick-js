@@ -20,6 +20,9 @@ export default defineConfig({
       },
     }),
     clarusjs({
+      // Also writes guide/x.html beside guide/x/index.html, so Netlify serves /guide/x itself — the address the
+      // canonical link and sitemap give — instead of redirecting it to /guide/x/.
+      adapter: 'netlify',
       site: { url: 'https://kickjs.app', name: 'KickJS', image: '/og-image.png' },
       head: {
         titleTemplate: '%s | KickJS',
