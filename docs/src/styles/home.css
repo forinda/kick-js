@@ -229,9 +229,13 @@
   width: 48px;
   height: 48px;
   border-radius: 6px;
-  background: var(--soft);
-  font-size: 1.5rem;
+  background: color-mix(in oklab, var(--kick-accent) 12%, transparent);
+  color: var(--kick-accent);
   transition: transform 0.25s ease;
+}
+.feature .feature-icon svg {
+  fill: none;
+  stroke: currentColor;
 }
 .feature:hover .feature-icon {
   transform: translateY(-2px) scale(1.08);

@@ -1,5 +1,5 @@
 // The docs theme's settings. The sidebar is the VitePress one (src/sidebar-data.ts), converted.
-import type { Group, Item, Section, ThemeConfig } from '@clarusjs/theme-docs/nav.ts'
+import type { Group, GroupIcon, Item, Section, ThemeConfig } from '@clarusjs/theme-docs/nav.ts'
 import pages from 'virtual:theme-docs/pages'
 import { sharedSidebar } from './sidebar-data.ts'
 
@@ -11,8 +11,29 @@ const item = (i: VpItem): Item | Group =>
   i.items
     ? { title: i.text, collapsed: i.collapsed, items: i.items.map(item) }
     : { title: i.text, href: href(i.link!) }
+// An icon for each top-level sidebar group, by its title.
+const icons: Record<string, GroupIcon> = {
+  Support: 'sparkles',
+  Introduction: 'info',
+  'Tutorial: Build Taskboard': 'rocket',
+  'Core Concepts': 'layers',
+  Features: 'box',
+  CLI: 'terminal',
+  Database: 'table',
+  Testing: 'shield',
+  'Tutorials: Building a Shared Task App': 'book',
+  'Tutorials: Framework Deep Dives': 'code',
+  'Project Direction': 'chart',
+  '@forinda/kickjs': 'code',
+  'Core packages': 'layers',
+  'Optional packages': 'box',
+  Tooling: 'wrench',
+  Examples: 'grid',
+  'Schema Abstraction': 'form',
+}
 const group = (g: VpItem): Group => ({
   title: g.text,
+  icon: icons[g.text],
   collapsed: g.collapsed,
   // A group with its own link (VitePress allows it) gets that link as its first item.
   items: [...(g.link ? [{ title: g.text, href: href(g.link) }] : []), ...(g.items ?? []).map(item)],
