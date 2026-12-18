@@ -30,7 +30,7 @@ const APP = resolve(import.meta.dirname, 'fixtures/app')
 const VIEWS = join(APP, 'src/views')
 
 // Every .kick example in the guide: the overview and each page under it.
-const DOCS = resolve(import.meta.dirname, '../../../docs/guide')
+const DOCS = resolve(import.meta.dirname, '../../../docs/src/pages/guide')
 const guide = [
   join(DOCS, 'views.md'),
   ...readdirSync(join(DOCS, 'views'))
