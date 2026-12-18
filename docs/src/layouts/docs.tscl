@@ -1,0 +1,23 @@
+@import docsTheme from '@clarusjs/theme-docs/layout.tscl'
+<script lang="ts">
+  import { theme } from '~/nav.ts'
+  import type { Heading } from '@clarusjs/theme-docs/nav.ts'
+  const props = defProps<{
+    title: string
+    path?: string
+    source?: string
+    url?: string
+    description?: string
+    headings?: Heading[]
+  }>(() => ({ path: '/', source: '', url: '', description: '', headings: [] }))
+</script>
+
+<docsTheme
+  [config]="theme"
+  [title]="props.title"
+  [path]="props.path"
+  [source]="props.source"
+  [url]="props.url"
+  [description]="props.description"
+  [headings]="props.headings"
+><slot /></docsTheme>
