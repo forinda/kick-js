@@ -28,13 +28,17 @@ import type {
   UnknownRow,
 } from 'kysely'
 import {
+  AliasNode,
   BinaryOperationNode,
   ColumnNode,
   ColumnUpdateNode,
+  IdentifierNode,
   OperationNodeTransformer,
   ReferenceNode,
   InsertQueryNode,
   PrimitiveValueListNode,
+  SelectQueryNode,
+  TableNode,
   UpdateQueryNode,
   ValueListNode,
   ValueNode,
@@ -65,10 +69,23 @@ export class CodecPlugin implements KyselyPlugin {
     private comparisonEncoders: CodecMap = new Map(),
     /** Decoders for nested rows only — dates the driver parses at the top level. */
     private nestedDecoders: CodecMap = new Map(),
-  ) {}
+    /** The schema's table names: the sources a boolean column can come from. */
+    private tables: ReadonlySet<string> = new Set(),
+  ) {
+    this.booleans = new Set(
+      [...decoders].filter(([, fn]) => fn === fromSqliteBoolean).map(([n]) => n),
+    )
+  }
+
+  /** Output names with a boolean decoder. */
+  private readonly booleans: ReadonlySet<string>
+  /** Per query: output names a boolean decoder must skip (see {@link skippedBooleans}). */
+  private skipped = new WeakMap<object, ReadonlySet<string>>()
 
   transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
     let node = args.node
+    const skip = this.skippedBooleans(node)
+    if (skip) this.skipped.set(args.queryId, skip)
     if (this.comparisonEncoders.size > 0) {
       node = new ComparisonEncoder(this.comparisonEncoders).transformNode(node)
     }
@@ -80,8 +97,53 @@ export class CodecPlugin implements KyselyPlugin {
 
   async transformResult(args: PluginTransformResultArgs): Promise<QueryResult<UnknownRow>> {
     if (this.decoders.size === 0 && this.nestedDecoders.size === 0) return args.result
-    const rows = args.result.rows.map((row) => this.decodeRow(row))
+    const skip = this.skipped.get(args.queryId)
+    const rows = args.result.rows.map((row) => this.decodeRow(row, false, skip))
     return { ...args.result, rows }
+  }
+
+  /**
+   * Decoders are keyed by output name, so `count(*) as active`, `jobs.status as active`, or an
+   * `active` from a CTE, derived table, UNION or raw SQL would read as the boolean column `active`.
+   * A boolean is decoded only where it can only be that column: every source is a schema table,
+   * and the selection isn't something else aliased to the column's name.
+   */
+  private skippedBooleans(node: RootOperationNode): ReadonlySet<string> | undefined {
+    if (this.booleans.size === 0) return undefined
+    let selections: SelectQueryNode['selections']
+    if (SelectQueryNode.is(node)) {
+      const sources = [...(node.from?.froms ?? []), ...(node.joins ?? []).map((j) => j.table)]
+      if (node.with || node.setOperations?.length || !sources.every((s) => this.isSchemaTable(s))) {
+        return this.booleans
+      }
+      selections = node.selections
+    } else if (
+      InsertQueryNode.is(node) ||
+      UpdateQueryNode.is(node) ||
+      node.kind === 'DeleteQueryNode'
+    ) {
+      selections = (node as { returning?: { selections?: SelectQueryNode['selections'] } })
+        .returning?.selections
+    } else {
+      // Raw SQL and anything else: nothing says where a column came from.
+      return this.booleans
+    }
+    let skip: Set<string> | undefined
+    for (const { selection } of selections ?? []) {
+      if (!AliasNode.is(selection) || !IdentifierNode.is(selection.alias)) continue
+      const name = selection.alias.name
+      if (!this.booleans.has(name)) continue
+      const inner = selection.node
+      const sameColumn =
+        ReferenceNode.is(inner) && ColumnNode.is(inner.column) && inner.column.column.name === name
+      if (!sameColumn) (skip ??= new Set()).add(name)
+    }
+    return skip
+  }
+
+  private isSchemaTable(source: OperationNode): boolean {
+    const table = AliasNode.is(source) ? source.node : source
+    return TableNode.is(table) && this.tables.has(table.table.identifier.name)
   }
 
   // ---------------------------- query side ----------------------------
@@ -192,12 +254,14 @@ export class CodecPlugin implements KyselyPlugin {
 
   // ---------------------------- result side ----------------------------
 
-  private decodeRow(row: UnknownRow, nested = false): UnknownRow {
+  private decodeRow(row: UnknownRow, nested = false, skip?: ReadonlySet<string>): UnknownRow {
     let mutated = false
     const out: Record<string, unknown> = {}
     for (const key of Object.keys(row)) {
       const value = (row as Record<string, unknown>)[key]
-      const decoder = this.decoders.get(key) ?? (nested ? this.nestedDecoders.get(key) : undefined)
+      const decoder = skip?.has(key)
+        ? undefined
+        : (this.decoders.get(key) ?? (nested ? this.nestedDecoders.get(key) : undefined))
       if (decoder && value !== null && value !== undefined) {
         out[key] = decoder(value)
         mutated = true
@@ -283,6 +347,17 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   )
 }
 
+/** Every table name in a schema record. */
+export function collectTableNames(schema: unknown): Set<string> {
+  const names = new Set<string>()
+  if (!schema || typeof schema !== 'object') return names
+  for (const exported of Object.values(schema as Record<string, unknown>)) {
+    const value = unwrapTable(exported)
+    if (value && isTableDecl(value)) names.add(value.__name)
+  }
+  return names
+}
+
 /** Every relation name declared with `relations()` in a schema record. */
 export function collectRelationKeys(schema: unknown): Set<string> {
   const keys = new Set<string>()
@@ -301,7 +376,7 @@ export function collectRelationKeys(schema: unknown): Set<string> {
  * builder is a `CustomColumnBuilder` with a `fromDriver` codec set.
  */
 export function buildDecoderMap(schema: unknown, dialect?: string): CodecMap {
-  return collectCodecs(
+  const map = collectCodecs(
     schema,
     'fromDriver',
     dialect === 'sqlite'
@@ -310,8 +385,30 @@ export function buildDecoderMap(schema: unknown, dialect?: string): CodecMap {
           sqliteDecimalDecoder(type) ??
           sqliteJsonDecoder(type) ??
           (type === 'boolean' ? fromSqliteBoolean : undefined)
-      : undefined,
+      : dialect === 'mysql'
+        ? // boolean() is TINYINT(1): mysql2 reads it, and JSON_OBJECT nests it, as 1 / 0.
+          (type) => (type === 'boolean' ? fromSqliteBoolean : undefined)
+        : undefined,
   )
+  if (dialect === 'mysql' && map.size > 0) dropSharedBooleanNames(schema, map)
+  return map
+}
+
+/**
+ * Decoders are keyed by column name, so a boolean decoder would also turn another table's
+ * same-named number into true / false, or stand in for a relation of that name. On MySQL
+ * such a name keeps its stored value (1 / 0), as before booleans were decoded there.
+ */
+function dropSharedBooleanNames(schema: unknown, map: CodecMap): void {
+  const shared = collectRelationKeys(schema)
+  for (const exported of Object.values(schema as Record<string, unknown>)) {
+    const value = unwrapTable(exported)
+    if (!value || !isTableDecl(value)) continue
+    for (const [name, col] of Object.entries(value.__columns)) {
+      if (col.toJSON(name).type !== 'boolean') shared.add(name)
+    }
+  }
+  for (const name of shared) if (map.get(name) === fromSqliteBoolean) map.delete(name)
 }
 
 /**

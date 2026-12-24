@@ -22,7 +22,7 @@ import {
   buildEncoderMap,
   type CodecMap,
 } from '../../src/client/codec-plugin'
-import { customType, table, serial, varchar } from '../../src/index'
+import { boolean, customType, integer, relations, table, serial, varchar } from '../../src/index'
 
 type Encrypted = string & { readonly __brand: 'Encrypted' }
 
@@ -294,6 +294,50 @@ describe('buildDecoderMap()', () => {
   it('returns an empty map for null / non-object schemas', () => {
     expect(buildDecoderMap(null).size).toBe(0)
     expect(buildDecoderMap('schema').size).toBe(0)
+  })
+})
+
+describe('buildDecoderMap() — booleans on MySQL (#1194)', () => {
+  const users = table('users', {
+    id: serial().primaryKey(),
+    active: boolean().notNull().default(true),
+    verified: boolean(),
+  })
+
+  it('reads TINYINT(1) 1 / 0 as true / false, and leaves null alone', () => {
+    const map = buildDecoderMap({ users }, 'mysql')
+    const active = map.get('active')!
+    expect(active(1)).toBe(true)
+    expect(active(0)).toBe(false)
+    expect(map.get('verified')!(null)).toBe(null)
+    expect(map.has('id')).toBe(false)
+  })
+
+  it('skips a name another table uses for a non-boolean column: numbers stay numbers', () => {
+    const accounts = table('accounts', { id: serial().primaryKey(), status: boolean() })
+    const jobs = table('jobs', { id: serial().primaryKey(), status: integer().notNull() })
+    const map = buildDecoderMap({ accounts, jobs, users }, 'mysql')
+    expect(map.has('status')).toBe(false)
+    expect(map.has('active')).toBe(true)
+  })
+
+  it('skips a name that is also a relation, so the relation is still walked', () => {
+    const pets = table('pets', { id: serial().primaryKey(), ownerId: integer() })
+    const owners = table('owners', { id: serial().primaryKey(), pets: boolean() })
+    const ownerRelations = relations(pets, ({ one }) => ({
+      owner: one(owners, { fields: [pets.ownerId], references: [owners.id] }),
+    }))
+    const userRelations = relations(users, ({ many }) => ({ pets: many(pets) }))
+    const map = buildDecoderMap({ users, pets, owners, ownerRelations, userRelations }, 'mysql')
+    expect(map.has('pets')).toBe(false)
+  })
+
+  it('takes a null schema', () => {
+    expect(buildDecoderMap(null, 'mysql').size).toBe(0)
+  })
+
+  it('Postgres keeps its driver booleans: no decoder', () => {
+    expect(buildDecoderMap({ users }, 'postgres').has('active')).toBe(false)
   })
 })
 

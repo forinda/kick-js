@@ -71,6 +71,59 @@ describe('emitMysql — CREATE TABLE', () => {
   })
 })
 
+describe('emitMysql — nullable TIMESTAMP (#1192)', () => {
+  // With explicit_defaults_for_timestamp=OFF (MariaDB 10.6's default), a bare TIMESTAMP is
+  // created NOT NULL DEFAULT '0000-00-00 00:00:00'. Saying NULL keeps it nullable.
+  it('says NULL on a nullable timestamp / timestamptz, in CREATE, ADD and MODIFY', () => {
+    const at = (type: string) => col({ name: 'deleted_at', type, nullable: true })
+    expect(emitMysql([{ kind: 'addColumn', table: 't', column: at('timestamptz') }])).toBe(
+      'ALTER TABLE `t` ADD COLUMN `deleted_at` TIMESTAMP NULL;',
+    )
+    expect(emitMysql([{ kind: 'addColumn', table: 't', column: at('timestamp(3)') }])).toBe(
+      'ALTER TABLE `t` ADD COLUMN `deleted_at` TIMESTAMP(3) NULL;',
+    )
+    expect(
+      emitMysql([
+        {
+          kind: 'alterColumn',
+          table: 't',
+          column: 'deleted_at',
+          before: col({ name: 'deleted_at', type: 'timestamptz', nullable: false }),
+          after: at('timestamptz'),
+        },
+      ]),
+    ).toBe('ALTER TABLE `t` MODIFY COLUMN `deleted_at` TIMESTAMP NULL;')
+    const create = emitMysql([
+      {
+        kind: 'createTable',
+        table: {
+          name: 't',
+          columns: { deleted_at: at('timestamptz') },
+          indexes: [],
+          foreignKeys: [],
+          checks: [],
+        },
+      },
+    ])
+    expect(create).toContain('`deleted_at` TIMESTAMP NULL')
+  })
+
+  it('leaves other nullable columns and NOT NULL timestamps as they were', () => {
+    expect(
+      emitMysql([{ kind: 'addColumn', table: 't', column: col({ name: 'd', type: 'date' }) }]),
+    ).toBe('ALTER TABLE `t` ADD COLUMN `d` DATE;')
+    expect(
+      emitMysql([
+        {
+          kind: 'addColumn',
+          table: 't',
+          column: col({ name: 'at', type: 'timestamptz', nullable: false }),
+        },
+      ]),
+    ).toBe('ALTER TABLE `t` ADD COLUMN `at` TIMESTAMP NOT NULL;')
+  })
+})
+
 describe('emitMysql — ALTER (full support)', () => {
   it('add / drop / rename column', () => {
     expect(
