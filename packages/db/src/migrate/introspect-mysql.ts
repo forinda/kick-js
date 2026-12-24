@@ -36,7 +36,8 @@ interface IndexRow {
   INDEX_NAME: string
   /** Null for a functional key part. */
   COLUMN_NAME: string | null
-  EXPRESSION: string | null
+  /** MySQL 8.0.13+ only; absent on MariaDB. */
+  EXPRESSION?: string | null
   NON_UNIQUE: number
   SEQ_IN_INDEX: number
   INDEX_TYPE: string
@@ -141,7 +142,9 @@ async function readColumns(
 async function readIndexes(db: MysqlIntrospectDb, table: string): Promise<IndexSnapshot[]> {
   const stats = await rows<IndexRow>(
     db,
-    `SELECT INDEX_NAME, COLUMN_NAME, EXPRESSION, NON_UNIQUE, SEQ_IN_INDEX, INDEX_TYPE
+    // `*`, not a column list: EXPRESSION (functional key parts) exists only on MySQL 8.0.13+, and
+    // MariaDB has no such column (#1205).
+    `SELECT *
      FROM information_schema.STATISTICS
      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME <> 'PRIMARY'
      ORDER BY INDEX_NAME, SEQ_IN_INDEX`,
@@ -222,5 +225,17 @@ function normalizeType(c: ColumnRow): string {
   const type = (c.COLUMN_TYPE || c.DATA_TYPE).trim()
   const values = /^(enum|set)\s*(\(.*\))$/is.exec(type)
   if (values) return `${values[1]!.toLowerCase()}${values[2]}`
-  return type.toLowerCase() || 'text'
+  return stripIntWidth(type.toLowerCase()) || 'text'
+}
+
+/**
+ * Drop an integer display width. MariaDB still reports them (`int(10) unsigned`); MySQL 8.0.19+
+ * dropped them, except `tinyint(1)` (how a boolean reads back on both) and ZEROFILL columns,
+ * where the width pads the value. Drift applies it to the expected side too.
+ */
+export function stripIntWidth(type: string): string {
+  if (/\bzerofill\b/i.test(type)) return type
+  return type.replace(/^(tinyint|smallint|mediumint|int|bigint)\(\d+\)/i, (m, base: string) =>
+    m.toLowerCase() === 'tinyint(1)' ? m : base,
+  )
 }

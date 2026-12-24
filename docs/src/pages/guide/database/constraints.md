@@ -148,14 +148,14 @@ export const users = table(
 )
 ```
 
-| Option                | Does                                                        | Postgres | SQLite | MySQL            |
-| --------------------- | ----------------------------------------------------------- | -------- | ------ | ---------------- |
-| `.on('lower(email)')` | an expression key                                           | yes      | yes    | yes (8.0.13+)    |
-| `.where(sql)`         | a partial index over the matching rows                      | yes      | yes    | —                |
-| `.using(method)`      | the index method: `gin`, `gist`, `brin`, `hash`, `hnsw`, …  | yes      | —      | `btree` / `hash` |
-| `.op(key, opclass)`   | an operator class for one key, like `gin_trgm_ops`          | yes      | —      | —                |
-| `.include(...cols)`   | columns stored in the index but not part of its key         | yes      | —      | —                |
-| `.concurrently()`     | build and drop with `CONCURRENTLY`, without blocking writes | yes      | —      | —                |
+| Option                | Does                                                        | Postgres | SQLite | MySQL                |
+| --------------------- | ----------------------------------------------------------- | -------- | ------ | -------------------- |
+| `.on('lower(email)')` | an expression key                                           | yes      | yes    | 8.0.13+, not MariaDB |
+| `.where(sql)`         | a partial index over the matching rows                      | yes      | yes    | —                    |
+| `.using(method)`      | the index method: `gin`, `gist`, `brin`, `hash`, `hnsw`, …  | yes      | —      | `btree` / `hash`     |
+| `.op(key, opclass)`   | an operator class for one key, like `gin_trgm_ops`          | yes      | —      | —                    |
+| `.include(...cols)`   | columns stored in the index but not part of its key         | yes      | —      | —                    |
+| `.concurrently()`     | build and drop with `CONCURRENTLY`, without blocking writes | yes      | —      | —                    |
 
 An option the dialect can't express fails as soon as `kick db generate` or `kick db check` reads the schema, before any SQL is written. InnoDB accepts `using('hash')` but builds a B-tree.
 

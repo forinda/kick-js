@@ -11,6 +11,7 @@ import { sqliteType } from '../emit/sqlite'
 import { mysqlType } from '../emit/mysql'
 import { MigrationDriftError, type SchemaDiffSummary } from './errors'
 import { PG_CASTS, normalizeDefault } from './introspect-pg'
+import { stripIntWidth } from './introspect-mysql'
 import { formatDefault } from '../emit/pg'
 
 /**
@@ -153,7 +154,7 @@ function normalizeForDrift(snap: SchemaSnapshot): SchemaSnapshot {
 
 function canonicalType(type: string, dialect: Dialect): string {
   if (dialect === 'sqlite') return sqliteType(type).toLowerCase()
-  if (dialect === 'mysql') return mysqlType(type).toLowerCase()
+  if (dialect === 'mysql') return stripIntWidth(mysqlType(type).toLowerCase())
   return type
 }
 

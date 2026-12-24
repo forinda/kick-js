@@ -133,3 +133,31 @@ describe('checkDrift — MySQL foreign-key indexes', () => {
     await expect(checkDrift(live, declared, 'error')).rejects.toThrow(/drift/i)
   })
 })
+
+describe('checkDrift — MySQL integer display widths', () => {
+  const t = (type: string): SchemaSnapshot => ({
+    version: 1,
+    dialect: 'mysql',
+    tables: {
+      t: {
+        name: 't',
+        columns: { n: col({ name: 'n', type, nullable: false }) },
+        indexes: [],
+        foreignKeys: [],
+        checks: [],
+      },
+    },
+  })
+
+  it('a declared width matches the widthless live type', async () => {
+    await expect(checkDrift(t('tinyint'), t('tinyint(4)'), 'error')).resolves.toBeUndefined()
+    await expect(checkDrift(t('mediumint'), t('mediumint(9)'), 'error')).resolves.toBeUndefined()
+  })
+
+  it('keeps tinyint(1) and ZEROFILL widths', async () => {
+    await expect(checkDrift(t('tinyint'), t('tinyint(1)'), 'error')).rejects.toThrow(/drift/i)
+    await expect(
+      checkDrift(t('int(5) unsigned zerofill'), t('int(8) unsigned zerofill'), 'error'),
+    ).rejects.toThrow(/drift/i)
+  })
+})
