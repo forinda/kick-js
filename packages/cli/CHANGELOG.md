@@ -1,5 +1,13 @@
 # @forinda/kickjs-cli
 
+## 8.19.3
+
+### Patch Changes
+
+- [#1201](https://github.com/forinda/kick-js/pull/1201) [`792fb88`](https://github.com/forinda/kick-js/commit/792fb88ae95f00c1ee6eef9b5a2fee6010fa1326) Thanks [@forinda](https://github.com/forinda)! - `kick env example` loads the app without its `.env` files (`KICKJS_ENV_FILE=off`), so app code that picks a section from an env value, such as S3 when `S3_BUCKET` is set, declares the same sections on a dev machine as in CI. A file written locally then passes `kick env example --check` in CI, and the reverse ([#1187](https://github.com/forinda/kick-js/issues/1187)).
+- Updated dependencies [[`150c183`](https://github.com/forinda/kick-js/commit/150c18376e3e912256ae475663ca6cfad7276a45), [`38052c1`](https://github.com/forinda/kick-js/commit/38052c1fe3f70e0c0af671f24fa7034fda41e3f7), [`0a81771`](https://github.com/forinda/kick-js/commit/0a81771a0012ce79dad8823d48390d6a3616b1c7), [`38726bb`](https://github.com/forinda/kick-js/commit/38726bb7f40ac7697c3f1c87f1a1e3916661a92a), [`0eb89d3`](https://github.com/forinda/kick-js/commit/0eb89d3509c5453c9bfbf3c3f8b7e600f95083d2)]:
+  - @forinda/kickjs-db@8.15.0
+
 ## 8.19.2
 
 ### Patch Changes
