@@ -41,7 +41,7 @@ export type CompileFn = (
   relations: ResolvedRelations,
   tables: Record<string, TableSnapshot>,
   mode: CompileMode,
-) => CompiledQuery
+) => CompiledQuery | Promise<CompiledQuery>
 
 /**
  * Build the per-table query namespace. The Proxy intercepts every
@@ -83,7 +83,7 @@ function makeTableNamespace<DB, Table extends keyof DB & string>(
       const opts = (options ?? {}) as FindManyOptions
       const signal = signalOf(opts)
       assertNotAlreadyAborted(signal)
-      const compiled = compile(
+      const compiled = await compile(
         qb as Kysely<any>,
         table,
         opts as CompilePgOptions,
@@ -99,7 +99,7 @@ function makeTableNamespace<DB, Table extends keyof DB & string>(
       const opts = (options ?? {}) as FindManyOptions
       const signal = signalOf(opts)
       assertNotAlreadyAborted(signal)
-      const compiled = compile(
+      const compiled = await compile(
         qb as Kysely<any>,
         table,
         opts as CompilePgOptions,
@@ -117,9 +117,10 @@ function makeTableNamespace<DB, Table extends keyof DB & string>(
       assertNotAlreadyAborted(signal)
       const compileAs = (mode: CompileMode) =>
         compile(qb as Kysely<any>, table, opts as CompilePgOptions, relations, tables, mode)
+      const [many, count] = await Promise.all([compileAs('many'), compileAs('count')])
       const [rows, counted] = await Promise.all([
-        execute(qb, compileAs('many'), signal),
-        execute(qb, compileAs('count'), signal),
+        execute(qb, many, signal),
+        execute(qb, count, signal),
       ])
       // pg returns count(*) as a bigint string; SQLite and MySQL as a number.
       const total = Number((counted[0] as { total: number | string | bigint }).total)
@@ -130,7 +131,7 @@ function makeTableNamespace<DB, Table extends keyof DB & string>(
       const opts = options as FindManyOptions
       const signal = signalOf(opts)
       assertNotAlreadyAborted(signal)
-      const compiled = compile(
+      const compiled = await compile(
         qb as Kysely<any>,
         table,
         opts as CompilePgOptions,

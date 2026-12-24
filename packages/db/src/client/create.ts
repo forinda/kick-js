@@ -40,7 +40,7 @@ import {
   type DialectDateOptions,
   type DialectTag,
 } from '../dialect-marker'
-import { pickCompiler } from '../query/compilers'
+import { mysqlCompiler, pickCompiler } from '../query/compilers'
 import { extractSnapshot } from '../snapshot/extract'
 
 // DB defaults to SchemaToTypes<TSchema> so the returned client is typed
@@ -273,7 +273,7 @@ export function createDbClient<TSchema, DB = SchemaToTypes<TSchema>>(
     query: {
       relations,
       tables,
-      compile: pickCompiler(dialectTag),
+      compile: dialectTag === 'mysql' ? mysqlCompiler() : pickCompiler(dialectTag),
     },
   }
   return wrap<DB>(kysely, ctx, { root: true })
