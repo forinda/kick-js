@@ -1,5 +1,11 @@
 # @forinda/kickjs-devtools
 
+## 7.19.4
+
+### Patch Changes
+
+- [#1206](https://github.com/forinda/kick-js/pull/1206) [`a2c9e2c`](https://github.com/forinda/kick-js/commit/a2c9e2ca205913649f4f52796c6a8cd67d89bfbb) Thanks [@forinda](https://github.com/forinda)! - The `/_debug` dashboard is built on Solid 2 (`solid-js` 2.0, `@solidjs/web`, `@solidjs/vite-plugin` 3). No change to the adapter or its endpoints.
+
 ## 7.19.3
 
 ### Patch Changes

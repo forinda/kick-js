@@ -1,5 +1,11 @@
 # @forinda/kickjs-testing
 
+## 8.4.2
+
+### Patch Changes
+
+- [#1202](https://github.com/forinda/kick-js/pull/1202) [`e35a94e`](https://github.com/forinda/kick-js/commit/e35a94e662e218af480e15dff07a972fbd37ed91) Thanks [@forinda](https://github.com/forinda)! - The MySQL test service's URL ends in `?allowPublicKeyRetrieval=true`. mysql2 3.27 stopped fetching the server's RSA key over plain TCP by default, and a fresh `mysql:8.4` container's `caching_sha2_password` root login needs it, so every connection to the service failed.
+
 ## 8.4.1
 
 ### Patch Changes

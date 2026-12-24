@@ -1,5 +1,33 @@
 # @forinda/kickjs-db
 
+## 8.15.0
+
+### Minor Changes
+
+- [#1200](https://github.com/forinda/kick-js/pull/1200) [`150c183`](https://github.com/forinda/kick-js/commit/150c18376e3e912256ae475663ca6cfad7276a45) Thanks [@forinda](https://github.com/forinda)! - `date({ mode: 'string' })` reads and writes a calendar date as `'YYYY-MM-DD'`, typed `string`, on every dialect, nested `db.query` rows included ([#1195](https://github.com/forinda/kick-js/issues/1195)).
+  
+  node-postgres, and mysql2 unless its pool sets `timezone`, read a `date` as local midnight. East of UTC that `Date` serialises as the day before. The string mode takes the day in the zone the driver used, so `'2015-03-02'` reads back as `'2015-03-02'` whatever the process or pool time zone. A plain `date()` is unchanged.
+
+### Patch Changes
+
+- [#1207](https://github.com/forinda/kick-js/pull/1207) [`38052c1`](https://github.com/forinda/kick-js/commit/38052c1fe3f70e0c0af671f24fa7034fda41e3f7) Thanks [@forinda](https://github.com/forinda)! - Migrations work on MariaDB ([#1205](https://github.com/forinda/kick-js/issues/1205)):
+  
+  - Introspection no longer selects `information_schema.STATISTICS.EXPRESSION`, which only MySQL 8.0.13+ has. It was failing with `Unknown column 'EXPRESSION'`.
+  - Integer display widths that MariaDB still reports (`int(10) unsigned`) are dropped when reading types back, as MySQL 8.0.19+ does, so they no longer read as drift. `tinyint(1)` (a boolean) is kept.
+  
+  Expression indexes (`.on('lower(email)')`) remain MySQL 8.0.13+ only. MariaDB has none.
+
+- [#1204](https://github.com/forinda/kick-js/pull/1204) [`0a81771`](https://github.com/forinda/kick-js/commit/0a81771a0012ce79dad8823d48390d6a3616b1c7) Thanks [@forinda](https://github.com/forinda)! - `db.query` relations work on MariaDB ([#1193](https://github.com/forinda/kick-js/issues/1193)). Kysely's MySQL JSON helpers use `CAST(… AS JSON)` and a derived table that references the outer row, and MariaDB accepts neither. The client now runs `select version()` once, on the first relational query. On MariaDB it aggregates inside the correlated subquery instead, as `JSON_ARRAYAGG(JSON_OBJECT(…) ORDER BY … LIMIT …)`, so nested `orderBy`, `limit` and `offset` still apply. MySQL keeps the current SQL.
+
+- [#1196](https://github.com/forinda/kick-js/pull/1196) [`38726bb`](https://github.com/forinda/kick-js/commit/38726bb7f40ac7697c3f1c87f1a1e3916661a92a) Thanks [@forinda](https://github.com/forinda)! - MySQL and MariaDB fixes:
+  
+  - `boolean()` now reads back as `true` / `false`, both from `selectFrom` and in `db.query` nested rows. It used to come back as `1` / `0` while typed `boolean` ([#1194](https://github.com/forinda/kick-js/issues/1194)). Results are matched to columns by name, so a name that another table uses for a non-boolean column, or that is also a relation, keeps its stored `1` / `0`. Booleans are decoded only where the value can only be that column: every source in FROM and JOIN is a schema table, there is no CTE or UNION, and the selection isn't another value aliased to the column's name (`count(*) as active`). Raw `sql` queries keep `1` / `0`. The same rule now applies to SQLite booleans.
+  - A nullable `timestamp()` / `timestamptz()` is now emitted as `TIMESTAMP NULL`. On servers with `explicit_defaults_for_timestamp=OFF`, MariaDB 10.6's default, a bare `TIMESTAMP` was created `NOT NULL DEFAULT '0000-00-00 00:00:00'` ([#1192](https://github.com/forinda/kick-js/issues/1192)).
+  
+  Tables already created that way keep the zero-date column. To repair one, run `ALTER TABLE … MODIFY COLUMN … TIMESTAMP NULL` in a migration.
+
+- [#1203](https://github.com/forinda/kick-js/pull/1203) [`0eb89d3`](https://github.com/forinda/kick-js/commit/0eb89d3509c5453c9bfbf3c3f8b7e600f95083d2) Thanks [@forinda](https://github.com/forinda)! - Result decoding walks a field as related rows only in a `db.query` result, and only for its `with` keys, at any depth ([#1197](https://github.com/forinda/kick-js/issues/1197)). Any other query, whether the query builder or raw SQL, decodes a column named like a relation as that column. A walked key holding a scalar still goes to its column decoder. A selected relation wins over a same-named column's decoder, so `with: { pets: true }` still decodes its rows when another table has a `pets` json column.
+
 ## 8.14.1
 
 ### Patch Changes
