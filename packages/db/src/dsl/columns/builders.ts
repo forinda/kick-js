@@ -266,9 +266,20 @@ export function timestamptz(opts?: TimeOptions): TimestampBuilder {
   return new TimestampBuilder(withPrecision('timestamptz', opts))
 }
 
-/** A calendar date without a time (`date`), typed `Date`. */
-export function date(): ColumnBuilder<Date> {
-  return new ColumnBuilder<Date>('date')
+/**
+ * A calendar date without a time (`date`), typed `Date`.
+ *
+ * node-postgres and mysql2 (unless its `timezone` is set) read a date as local midnight, so
+ * east of UTC it serialises as the day before. `{ mode: 'string' }` reads and writes it as
+ * `'YYYY-MM-DD'` on every dialect instead.
+ *
+ * @example
+ * dob: date({ mode: 'string' }).notNull() // '2015-03-02'
+ */
+export function date(): ColumnBuilder<Date>
+export function date(options: { mode: 'string' }): ColumnBuilder<string>
+export function date(options?: { mode: 'string' }): ColumnBuilder<unknown> {
+  return new ColumnBuilder('date', options ? { mode: options.mode } : {})
 }
 
 /** A time of day (`time`), typed `string` (`'14:30:00'`). `{ precision: 3 }` keeps milliseconds. */

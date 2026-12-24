@@ -76,7 +76,7 @@ All cross-dialect builders are imported from the package root. Each carries a ph
 | `boolean()`                  | `boolean`          | `boolean`                       |
 | `timestamp()`                | `timestamp`        | `Date`                          |
 | `timestamptz()`              | `timestamptz`      | `Date`                          |
-| `date()`                     | `date`             | `Date`                          |
+| `date({ mode? })`            | `date`             | `Date` (or `string` per `mode`) |
 | `time()`                     | `time`             | `string`                        |
 | `interval()`                 | `interval`         | `string`                        |
 | `uuid()`                     | `uuid`             | `string`                        |
@@ -94,6 +94,12 @@ numeric(12, 2, { mode: 'number' }) // 19.99 instead of '19.99'
 ```
 
 Without `mode`, `bigint()` returns the driver's value as it comes. Validators (`insertSchema` and friends) refuse input a `'number'` mode can't hold exactly, rather than rounding it: a bigint past `Number.MAX_SAFE_INTEGER`, or a decimal with more than 15 significant digits. On MySQL, give the pool `supportBigNumbers: true, bigNumberStrings: true`, or mysql2 reads a BIGINT as a number and loses digits past 2^53 before `mode` sees it. `mode` applies to nested rows from `db.query` too.
+
+**`mode` for calendar dates.** node-postgres, and mysql2 unless its pool sets `timezone`, read a `date` as local midnight. East of UTC that `Date` serialises as the day before: `'2015-03-02'` becomes `"2015-03-01T21:00:00.000Z"` in a UTC+3 process. `date({ mode: 'string' })` reads and writes the day as `'YYYY-MM-DD'` on every dialect, nested rows included:
+
+```ts
+dob: date({ mode: 'string' }).notNull() // '2015-03-02', typed string
+```
 
 A bigint in a response — a `'bigint'` column, or the counts on an insert, update or delete result — is sent as its decimal string (`"9007199254740993"`), on every runtime. Return the row with `returningAll()` when the client needs the record rather than the counts.
 

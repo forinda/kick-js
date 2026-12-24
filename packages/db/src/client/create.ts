@@ -96,11 +96,11 @@ export function createDbClient<TSchema, DB = SchemaToTypes<TSchema>>(
   // when their map is empty so the plugin is free of per-row /
   // per-query cost when no customType is in play. Plugin only
   // attached when at least one side has work to do.
-  const decoders = buildDecoderMap(opts.schema, dialectTag)
-  const encoders = buildEncoderMap(opts.schema, dialectTag)
   const dates = (opts.dialect as { [KICK_DIALECT_DATES]?: DialectDateOptions } | undefined)?.[
     KICK_DIALECT_DATES
   ]
+  const decoders = buildDecoderMap(opts.schema, dialectTag, dates)
+  const encoders = buildEncoderMap(opts.schema, dialectTag)
   const nestedDecoders = buildNestedDecoderMap(opts.schema, dialectTag, dates)
   const codecPlugin =
     decoders.size > 0 || encoders.size > 0 || nestedDecoders.size > 0
