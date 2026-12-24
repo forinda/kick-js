@@ -119,6 +119,7 @@
     "@forinda/kickjs-testing": "workspace:*",
     "@libsql/client": "^0.18.0",
     "@libsql/kysely-libsql": "^0.4.1",
+    "@testcontainers/mariadb": "^12.2.3",
     "@testcontainers/mysql": "^12.2.3",
     "@testcontainers/postgresql": "^12.2.3",
     "@types/better-sqlite3": "^9.6.0",

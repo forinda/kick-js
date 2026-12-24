@@ -282,6 +282,9 @@ importers:
       '@libsql/kysely-libsql':
         specifier: ^0.4.1
         version: 0.4.1(kysely@0.29.10)
+      '@testcontainers/mariadb':
+        specifier: ^12.2.3
+        version: 12.2.3
       '@testcontainers/mysql':
         specifier: ^12.2.3
         version: 12.2.3
@@ -3213,6 +3216,9 @@ packages:
     resolution: {integrity: sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ==}
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
+
+  '@testcontainers/mariadb@12.2.3':
+    resolution: {integrity: sha512-tZM+m+eL2LOLtVavFOLU8BP0BTlC3jeLY+6Q2jIcYaH5Hn5N72YV+/yiBk/TUJ80tm7MtmYehvGUcrYftLG63Q==}
 
   '@testcontainers/mysql@12.2.3':
     resolution: {integrity: sha512-XO+nzjbj/lIWiOvk5V5blMjUSIh/zkYnHfpRWHgdwT9c1Yed7TFPbmcPAynPNF74/0F0sjiOgOwRpmqiIXkhFg==}
@@ -8312,6 +8318,15 @@ snapshots:
       '@tailwindcss/oxide': 4.3.5
       tailwindcss: 4.3.5
       vite: 8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)
+
+  '@testcontainers/mariadb@12.2.3':
+    dependencies:
+      testcontainers: 12.2.3(bare-buffer@3.7.4)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+      - supports-color
 
   '@testcontainers/mysql@12.2.3':
     dependencies:
