@@ -65,8 +65,7 @@ export function setTheme(next: ThemeMode): void {
  * the resolved value changes. Call once from the SPA root.
  */
 export function mountThemeEffect(): void {
-  createEffect(() => {
-    const t = resolvedTheme()
+  createEffect(resolvedTheme, (t) => {
     document.documentElement.dataset.theme = t
   })
   onCleanup(() => {

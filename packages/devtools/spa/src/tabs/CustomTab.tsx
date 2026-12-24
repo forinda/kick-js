@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js'
+import { createSignal, For, onCleanup, onSettled, Show, type Component } from 'solid-js'
 import type { DevtoolsTabDescriptor, DevtoolsTabView } from '@forinda/kickjs-devtools-kit'
 import type { DevtoolsRenderTab, TabProps } from '@forinda/kickjs-devtools-kit'
 import { getBasePath, getToken } from '../lib/rpc'
@@ -152,7 +152,11 @@ const ModuleView: Component<{ view: Extract<DevtoolsTabView, { type: 'module' }>
   let cleanup: void | (() => void)
   let disposed = false
 
-  onMount(async () => {
+  onSettled(() => {
+    void load()
+  })
+
+  const load = async (): Promise<void> => {
     // The module runs with the dashboard's privileges (it can read the
     // token), so only the app's own origin may supply one.
     const url = new URL(props.view.src, location.href)
@@ -184,7 +188,8 @@ const ModuleView: Component<{ view: Extract<DevtoolsTabView, { type: 'module' }>
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
-  })
+  }
+
   onCleanup(() => {
     disposed = true
     if (typeof cleanup === 'function') cleanup()

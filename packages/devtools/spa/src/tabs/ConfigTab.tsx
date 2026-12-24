@@ -8,7 +8,7 @@
  * Fetches `/_debug/config/origins` on open.
  */
 
-import { createMemo, createSignal, For, onMount, Show, type Component } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show, type Component } from 'solid-js'
 import { rpc, type ConfigOrigins, type ValueOrigin } from '../lib/rpc'
 
 const LABEL: Record<ValueOrigin, string> = {
@@ -50,7 +50,7 @@ export const ConfigTab: Component = () => {
       setError(err instanceof Error ? err.message : String(err))
     }
   }
-  onMount(() => void refresh())
+  onSettled(() => void refresh())
 
   const groups = createMemo(() => {
     const o = origins()
@@ -142,7 +142,7 @@ export const ConfigTab: Component = () => {
               <section class="card">
                 <button
                   type="button"
-                  aria-expanded={!collapsed().has(group.title)}
+                  aria-expanded={!collapsed().has(group.title) ? 'true' : 'false'}
                   onClick={() => toggle(group.title)}
                   class="flex w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs font-semibold text-text-strong"
                 >

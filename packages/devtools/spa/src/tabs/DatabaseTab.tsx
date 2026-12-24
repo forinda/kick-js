@@ -8,7 +8,7 @@
  * follows the bus while open.
  */
 
-import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show, type Component } from 'solid-js'
 import { getBus, recentBusEvents } from '../lib/bus'
 import { formatActivityTs } from '../lib/payload-summary'
 import { durationTone, formatMs } from '../lib/format'
@@ -62,7 +62,7 @@ export const DatabaseTab: Component = () => {
       ts,
     }
   }
-  onMount(() => {
+  onSettled(() => {
     for (const e of recentBusEvents()()) {
       if (e.type === 'db:query') ingest({ ...(e.payload as DbQuery), ts: e.ts })
       else if (e.type === 'db:query-error') ingest(fromError(e.payload, e.ts))
@@ -72,10 +72,10 @@ export const DatabaseTab: Component = () => {
       ingest({ ...(payload as DbQuery), ts: (payload as DbQuery).ts ?? Date.now() }),
     )
     const offErr = bus?.on('db:query-error', (payload) => ingest(fromError(payload, Date.now())))
-    onCleanup(() => {
+    return () => {
       offQuery?.()
       offErr?.()
-    })
+    }
   })
 
   const matching = createMemo(() => {
@@ -120,7 +120,7 @@ export const DatabaseTab: Component = () => {
   const segment = (m: 'slowest' | 'recent', label: string) => (
     <button
       type="button"
-      aria-pressed={mode() === m}
+      aria-pressed={mode() === m ? 'true' : 'false'}
       onClick={() => setMode(m)}
       class={`px-2.5 py-1 font-semibold ${
         mode() === m

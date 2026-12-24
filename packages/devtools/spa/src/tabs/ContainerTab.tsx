@@ -98,7 +98,7 @@ export const ContainerTab: Component = () => {
     <Show when={count() || active()}>
       <button
         type="button"
-        aria-pressed={active()}
+        aria-pressed={active() ? 'true' : 'false'}
         onClick={onClick}
         class={`rounded-md border px-2 py-0.5 text-[0.68rem] font-semibold ${
           active()
@@ -239,7 +239,7 @@ export const ContainerTab: Component = () => {
   const viewButton = (v: 'detail' | 'graph', label: string) => (
     <button
       type="button"
-      aria-pressed={view() === v}
+      aria-pressed={view() === v ? 'true' : 'false'}
       onClick={() => switchView(v)}
       class={`rounded-md border px-2 py-0.5 text-xs font-semibold ${
         view() === v

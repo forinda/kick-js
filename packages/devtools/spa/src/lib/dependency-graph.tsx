@@ -18,8 +18,7 @@ import {
   createMemo,
   createSignal,
   For,
-  on,
-  onMount,
+  onSettled,
   Show,
   type Component,
 } from 'solid-js'
@@ -162,26 +161,22 @@ export const DependencyGraph: Component<{
     } else setView(v)
   }
   // Frame the graph on open, and once it first has nodes.
-  onMount(() => requestAnimationFrame(fit))
+  onSettled(() => {
+    requestAnimationFrame(fit)
+  })
   // A new selection narrows the graph to another chain — frame it.
   createEffect(
-    on(
-      selected,
-      () => {
-        setChainMoved({})
-        requestAnimationFrame(fit)
-      },
-      { defer: true },
-    ),
+    selected,
+    () => {
+      setChainMoved({})
+      requestAnimationFrame(fit)
+    },
+    { defer: true },
   )
-  createEffect(
-    on(
-      () => position().size > 0,
-      (has, had) => {
-        if (has && !had) requestAnimationFrame(fit)
-      },
-    ),
-  )
+  const hasNodes = createMemo(() => position().size > 0)
+  createEffect(hasNodes, (has, had) => {
+    if (has && !had) requestAnimationFrame(fit)
+  })
 
   const saveMoved = (next: Record<string, Point>): void => {
     if (selected()) return // chain positions last until the selection changes

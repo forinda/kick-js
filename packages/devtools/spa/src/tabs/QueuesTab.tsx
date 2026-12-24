@@ -11,7 +11,7 @@
  * `jobInspector()` — `QueueAdapter` provides one for BullMQ.
  */
 
-import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js'
+import { createMemo, createSignal, For, onCleanup, onSettled, Show, type Component } from 'solid-js'
 import type { JobDetail, JobState, JobSummary } from '@forinda/kickjs-devtools-kit'
 import { rpc, type JobSource } from '../lib/rpc'
 import { ago, formatMs } from '../lib/format'
@@ -131,10 +131,10 @@ export const QueuesTab: Component = () => {
     await loadSources()
     await Promise.all([query() && !opts.list ? Promise.resolve() : loadJobs(), loadDetail()])
   }
-  onMount(() => {
+  onSettled(() => {
     void refresh()
     const timer = setInterval(() => void refresh(), 3000)
-    onCleanup(() => clearInterval(timer))
+    return () => clearInterval(timer)
   })
 
   const choose = (next: { source: string; queue: string } | null, nextState = state()): void => {

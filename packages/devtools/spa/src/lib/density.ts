@@ -52,8 +52,8 @@ export function cycleDensity(): void {
  * font-size. Call once from the SPA root.
  */
 export function mountDensityEffect(): void {
-  createEffect(() => {
-    document.documentElement.dataset.density = mode()
+  createEffect(mode, (m) => {
+    document.documentElement.dataset.density = m
   })
   onCleanup(() => {
     delete document.documentElement.dataset.density

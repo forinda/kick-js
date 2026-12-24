@@ -19,7 +19,8 @@
  * `<InfoTip metric="..." />` at the call site.
  */
 
-import { createSignal, JSX, Show, type Component } from 'solid-js'
+import { createSignal, Show, type Component } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 export interface MetricDefinition {
   /** Single-line definition shown in the hover tooltip + modal title. */

@@ -2,7 +2,8 @@
  * Two panes with a draggable divider — a list on the left, its detail on the
  * right. The left width is remembered per `storageKey`.
  */
-import { createSignal, onCleanup, type Component, type JSX } from 'solid-js'
+import { createSignal, onCleanup, type Component } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 const MIN = 240
 const MAX = 720

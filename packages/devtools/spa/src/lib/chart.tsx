@@ -3,7 +3,8 @@
  * latest value and the range in the corners, and optional tick marks
  * (sample indices) along the bottom — e.g. where a GC ran.
  */
-import { createMemo, For, Show, type Component, type JSX } from 'solid-js'
+import { createMemo, For, Show, type Component } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 export interface ChartSeries {
   label: string

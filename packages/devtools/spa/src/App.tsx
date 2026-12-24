@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js'
+import { createSignal, For, onCleanup, onSettled, Show, type Component } from 'solid-js'
 import { mountThemeEffect, resolvedTheme, setTheme, themeMode, type ThemeMode } from './lib/theme'
 import { densityMode, setDensity, mountDensityEffect, type DensityMode } from './lib/density'
 import { fontOverrides, mountFontEffect, setFont } from './lib/fonts'
@@ -240,7 +240,7 @@ export const App: Component = () => {
     document.addEventListener('mouseup', onUp)
   }
 
-  onMount(() => {
+  onSettled(() => {
     void rpc
       .tabs()
       .then(({ tabs, errors }) => {
@@ -263,17 +263,17 @@ export const App: Component = () => {
     // captures events emitted before the user opens the tab.
     const disposeBus = bootBus()
     const stopSampler = startTrafficSampler()
-    onCleanup(() => {
+    return () => {
       dispose?.()
       disposeBus()
       stopSampler()
-    })
-
-    // Apply data-theme + data-density to <html> on change.
-    mountThemeEffect()
-    mountDensityEffect()
-    mountFontEffect()
+    }
   })
+
+  // Apply data-theme + data-density to <html> on change.
+  mountThemeEffect()
+  mountDensityEffect()
+  mountFontEffect()
 
   const switchTo = (id: string): void => {
     switchTab(id)
@@ -405,7 +405,7 @@ export const App: Component = () => {
                                 class={`dt-nav-item ${active() === id ? 'active' : ''} ${
                                   idle(t(), active() === id) ? 'opacity-50' : ''
                                 }`}
-                                aria-selected={active() === id}
+                                aria-selected={active() === id ? 'true' : 'false'}
                                 aria-label={t().label}
                                 title={
                                   idle(t(), active() === id)
@@ -438,7 +438,7 @@ export const App: Component = () => {
                         hidden={rail()}
                         type="button"
                         class="dt-nav-group-header"
-                        aria-expanded={!collapsed().includes(label())}
+                        aria-expanded={!collapsed().includes(label()) ? 'true' : 'false'}
                         onClick={() => toggleGroup(label())}
                       >
                         <span
@@ -462,7 +462,7 @@ export const App: Component = () => {
                                     class={`dt-nav-item nested ${active() === id ? 'active' : ''} ${
                                       idle(t(), active() === id) ? 'opacity-50' : ''
                                     }`}
-                                    aria-selected={active() === id}
+                                    aria-selected={active() === id ? 'true' : 'false'}
                                     aria-label={t().label}
                                     title={
                                       idle(t(), active() === id)
@@ -499,7 +499,7 @@ export const App: Component = () => {
                     role="tab"
                     data-tab-id={tab.id}
                     class={`dt-nav-item ${active() === tab.id ? 'active' : ''}`}
-                    aria-selected={active() === tab.id}
+                    aria-selected={active() === tab.id ? 'true' : 'false'}
                     aria-label={tab.title}
                     onClick={() => switchTo(tab.id)}
                     title={tab.title}
@@ -673,7 +673,7 @@ const SettingsMenu: Component = () => {
         onClick={() => setOpen((v) => !v)}
         aria-label="Settings"
         aria-haspopup="true"
-        aria-expanded={open()}
+        aria-expanded={open() ? 'true' : 'false'}
         title="Settings"
       >
         {/* Gear icon */}
@@ -692,7 +692,7 @@ const SettingsMenu: Component = () => {
                   <button
                     type="button"
                     class={`dt-seg-item ${densityMode() === opt.id ? 'active' : ''}`}
-                    aria-pressed={densityMode() === opt.id}
+                    aria-pressed={densityMode() === opt.id ? 'true' : 'false'}
                     onClick={() => setDensity(opt.id)}
                   >
                     {opt.label}
