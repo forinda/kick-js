@@ -20,6 +20,7 @@ import {
   buildEncoderMap,
   buildNestedDecoderMap,
   collectRelationKeys,
+  collectTableNames,
 } from './codec-plugin'
 import { wrap, type InternalContext, transactionIds } from './wrap'
 import { collectTenantColumns, tenancyPlugin } from './tenancy-plugin'
@@ -109,6 +110,7 @@ export function createDbClient<TSchema, DB = SchemaToTypes<TSchema>>(
           collectRelationKeys(opts.schema),
           buildComparisonEncoderMap(opts.schema, dialectTag),
           nestedDecoders,
+          collectTableNames(opts.schema),
         )
       : null
 

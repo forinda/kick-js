@@ -114,6 +114,38 @@ describe('MySQL booleans and nullable timestamps', () => {
       .executeTakeFirstOrThrow()
     expect(own.active).toBe(true)
 
+    // Booleans are decoded only when every source is a schema table: a CTE, a derived table,
+    // a UNION or raw SQL could put anything under the name.
+    const viaCte = await db
+      .with('p', (qb) => qb.selectFrom('pets').select('ownerId as active'))
+      .selectFrom('p')
+      .select('active')
+      .executeTakeFirstOrThrow()
+    expect(viaCte.active).toBe(1)
+    const viaDerived = await db
+      .selectFrom((qb) => qb.selectFrom('pets').select('ownerId as active').as('p'))
+      .select('p.active')
+      .executeTakeFirstOrThrow()
+    expect(viaDerived.active).toBe(1)
+    const viaUnion = await db
+      .selectFrom('owners')
+      .select('active')
+      .union(db.selectFrom('pets').select('id as active'))
+      .execute()
+    expect(viaUnion.map((r) => r.active)).toContain(3)
+    const raw = await sql<{ active: number }>`select ownerId as active from pets limit 1`.execute(
+      db.qb,
+    )
+    expect(raw.rows[0]!.active).toBe(1)
+    // A join between schema tables still decodes.
+    const joined = await db
+      .selectFrom('pets')
+      .innerJoin('owners', 'owners.id', 'pets.ownerId')
+      .select(['owners.active', 'pets.vaccinated'])
+      .where('pets.name', '=', 'Rex')
+      .executeTakeFirstOrThrow()
+    expect(joined).toEqual({ active: true, vaccinated: true })
+
     const pet = await db.query.pets.findFirst({
       where: (_p, eb) => eb('name', '=', 'Tom'),
       with: { owner: true },

@@ -38,6 +38,7 @@ import {
   InsertQueryNode,
   PrimitiveValueListNode,
   SelectQueryNode,
+  TableNode,
   UpdateQueryNode,
   ValueListNode,
   ValueNode,
@@ -68,14 +69,22 @@ export class CodecPlugin implements KyselyPlugin {
     private comparisonEncoders: CodecMap = new Map(),
     /** Decoders for nested rows only — dates the driver parses at the top level. */
     private nestedDecoders: CodecMap = new Map(),
-  ) {}
+    /** The schema's table names: the sources a boolean column can come from. */
+    private tables: ReadonlySet<string> = new Set(),
+  ) {
+    this.booleans = new Set(
+      [...decoders].filter(([, fn]) => fn === fromSqliteBoolean).map(([n]) => n),
+    )
+  }
 
-  /** Per query: output names a boolean decoder must skip (see {@link aliasedBooleans}). */
+  /** Output names with a boolean decoder. */
+  private readonly booleans: ReadonlySet<string>
+  /** Per query: output names a boolean decoder must skip (see {@link skippedBooleans}). */
   private skipped = new WeakMap<object, ReadonlySet<string>>()
 
   transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
     let node = args.node
-    const skip = this.aliasedBooleans(node)
+    const skip = this.skippedBooleans(node)
     if (skip) this.skipped.set(args.queryId, skip)
     if (this.comparisonEncoders.size > 0) {
       node = new ComparisonEncoder(this.comparisonEncoders).transformNode(node)
@@ -94,26 +103,47 @@ export class CodecPlugin implements KyselyPlugin {
   }
 
   /**
-   * Decoders are keyed by output name, so `count(*) as active` or `jobs.status as active` would
-   * read as the boolean column `active`. A selection aliased to a boolean decoder's name keeps
-   * its value unless it is that same-named column.
+   * Decoders are keyed by output name, so `count(*) as active`, `jobs.status as active`, or an
+   * `active` from a CTE, derived table, UNION or raw SQL would read as the boolean column `active`.
+   * A boolean is decoded only where it can only be that column: every source is a schema table,
+   * and the selection isn't something else aliased to the column's name.
    */
-  private aliasedBooleans(node: RootOperationNode): ReadonlySet<string> | undefined {
-    const selections = SelectQueryNode.is(node)
-      ? node.selections
-      : (node as { returning?: { selections?: SelectQueryNode['selections'] } }).returning
-          ?.selections
+  private skippedBooleans(node: RootOperationNode): ReadonlySet<string> | undefined {
+    if (this.booleans.size === 0) return undefined
+    let selections: SelectQueryNode['selections']
+    if (SelectQueryNode.is(node)) {
+      const sources = [...(node.from?.froms ?? []), ...(node.joins ?? []).map((j) => j.table)]
+      if (node.with || node.setOperations?.length || !sources.every((s) => this.isSchemaTable(s))) {
+        return this.booleans
+      }
+      selections = node.selections
+    } else if (
+      InsertQueryNode.is(node) ||
+      UpdateQueryNode.is(node) ||
+      node.kind === 'DeleteQueryNode'
+    ) {
+      selections = (node as { returning?: { selections?: SelectQueryNode['selections'] } })
+        .returning?.selections
+    } else {
+      // Raw SQL and anything else: nothing says where a column came from.
+      return this.booleans
+    }
     let skip: Set<string> | undefined
     for (const { selection } of selections ?? []) {
       if (!AliasNode.is(selection) || !IdentifierNode.is(selection.alias)) continue
       const name = selection.alias.name
-      if (this.decoders.get(name) !== fromSqliteBoolean) continue
+      if (!this.booleans.has(name)) continue
       const inner = selection.node
       const sameColumn =
         ReferenceNode.is(inner) && ColumnNode.is(inner.column) && inner.column.column.name === name
       if (!sameColumn) (skip ??= new Set()).add(name)
     }
     return skip
+  }
+
+  private isSchemaTable(source: OperationNode): boolean {
+    const table = AliasNode.is(source) ? source.node : source
+    return TableNode.is(table) && this.tables.has(table.table.identifier.name)
   }
 
   // ---------------------------- query side ----------------------------
@@ -315,6 +345,17 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return (
     typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype
   )
+}
+
+/** Every table name in a schema record. */
+export function collectTableNames(schema: unknown): Set<string> {
+  const names = new Set<string>()
+  if (!schema || typeof schema !== 'object') return names
+  for (const exported of Object.values(schema as Record<string, unknown>)) {
+    const value = unwrapTable(exported)
+    if (value && isTableDecl(value)) names.add(value.__name)
+  }
+  return names
 }
 
 /** Every relation name declared with `relations()` in a schema record. */
