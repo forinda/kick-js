@@ -81,11 +81,15 @@ export class CodecPlugin implements KyselyPlugin {
   private readonly booleans: ReadonlySet<string>
   /** Per query: output names a boolean decoder must skip (see {@link skippedBooleans}). */
   private skipped = new WeakMap<object, ReadonlySet<string>>()
+  /** Per query: the output names `db.query` nested related rows under (see {@link nestedKeys}). */
+  private walked = new WeakMap<object, ReadonlySet<string>>()
 
   transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
     let node = args.node
     const skip = this.skippedBooleans(node)
     if (skip) this.skipped.set(args.queryId, skip)
+    const walk = this.nestedKeys(node)
+    if (walk) this.walked.set(args.queryId, walk)
     if (this.comparisonEncoders.size > 0) {
       node = new ComparisonEncoder(this.comparisonEncoders).transformNode(node)
     }
@@ -98,7 +102,8 @@ export class CodecPlugin implements KyselyPlugin {
   async transformResult(args: PluginTransformResultArgs): Promise<QueryResult<UnknownRow>> {
     if (this.decoders.size === 0 && this.nestedDecoders.size === 0) return args.result
     const skip = this.skipped.get(args.queryId)
-    const rows = args.result.rows.map((row) => this.decodeRow(row, false, skip))
+    const walk = this.walked.get(args.queryId)
+    const rows = args.result.rows.map((row) => this.decodeRow(row, false, skip, walk))
     return { ...args.result, rows }
   }
 
@@ -139,6 +144,36 @@ export class CodecPlugin implements KyselyPlugin {
       if (!sameColumn) (skip ??= new Set()).add(name)
     }
     return skip
+  }
+
+  /**
+   * The relation keys this query selects as related rows: a selection aliased to the key whose value
+   * is computed (the `jsonArrayFrom` / `jsonObjectFrom` subquery `db.query` emits), at any depth. A
+   * column reference, `selectAll()` or raw SQL selects nothing to walk, so a column that shares a
+   * relation's name is left as stored.
+   */
+  private nestedKeys(root: OperationNode): ReadonlySet<string> | undefined {
+    if (this.relationKeys.size === 0) return undefined
+    let keys: Set<string> | undefined
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) return value.forEach(visit)
+      if (!value || typeof value !== 'object') return
+      const node = value as OperationNode
+      if (node.kind === 'SelectionNode') {
+        const { selection } = node as unknown as { selection: OperationNode }
+        if (
+          AliasNode.is(selection) &&
+          IdentifierNode.is(selection.alias) &&
+          this.relationKeys.has(selection.alias.name) &&
+          !ReferenceNode.is(selection.node)
+        ) {
+          ;(keys ??= new Set()).add(selection.alias.name)
+        }
+      }
+      for (const child of Object.values(node)) visit(child)
+    }
+    visit(root)
+    return keys
   }
 
   private isSchemaTable(source: OperationNode): boolean {
@@ -254,7 +289,12 @@ export class CodecPlugin implements KyselyPlugin {
 
   // ---------------------------- result side ----------------------------
 
-  private decodeRow(row: UnknownRow, nested = false, skip?: ReadonlySet<string>): UnknownRow {
+  private decodeRow(
+    row: UnknownRow,
+    nested = false,
+    skip?: ReadonlySet<string>,
+    walk?: ReadonlySet<string>,
+  ): UnknownRow {
     let mutated = false
     const out: Record<string, unknown> = {}
     for (const key of Object.keys(row)) {
@@ -262,11 +302,13 @@ export class CodecPlugin implements KyselyPlugin {
       const decoder = skip?.has(key)
         ? undefined
         : (this.decoders.get(key) ?? (nested ? this.nestedDecoders.get(key) : undefined))
-      if (decoder && value !== null && value !== undefined) {
-        out[key] = decoder(value)
+      // ponytail: one key set per query, not per depth — a nested row's own column named like a
+      // relation selected elsewhere in the same query is walked too. Track per depth if that bites.
+      if (walk?.has(key) && value !== null && value !== undefined) {
+        out[key] = this.decodeNested(value, walk)
         mutated = true
-      } else if (this.relationKeys.has(key) && value !== null && value !== undefined) {
-        out[key] = this.decodeNested(value)
+      } else if (decoder && value !== null && value !== undefined) {
+        out[key] = decoder(value)
         mutated = true
       } else {
         out[key] = value
@@ -280,7 +322,7 @@ export class CodecPlugin implements KyselyPlugin {
    * object (`one`) — JSON text on SQLite and MySQL, which the JSON-results
    * plugin would parse later, but the codecs have to run on the parsed rows.
    */
-  private decodeNested(value: unknown): unknown {
+  private decodeNested(value: unknown, walk: ReadonlySet<string>): unknown {
     let parsed = value
     if (typeof value === 'string') {
       try {
@@ -291,12 +333,14 @@ export class CodecPlugin implements KyselyPlugin {
     }
     if (Array.isArray(parsed)) {
       return parsed.map((item) =>
-        isPlainObject(item) ? this.decodeRow(item as UnknownRow, true) : item,
+        isPlainObject(item) ? this.decodeRow(item as UnknownRow, true, undefined, walk) : item,
       )
     }
     // Not a relation payload — an ordinary column that happens to share a
     // relation's name. Leave its value exactly as stored.
-    return isPlainObject(parsed) ? this.decodeRow(parsed as UnknownRow, true) : value
+    return isPlainObject(parsed)
+      ? this.decodeRow(parsed as UnknownRow, true, undefined, walk)
+      : value
   }
 }
 
