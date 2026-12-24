@@ -221,7 +221,7 @@ describe('presets', () => {
   it('has a MySQL preset', async () => {
     const s = await startService('mysql')
     expect(last().image).toBe('mysql:8.4')
-    expect(s.url).toBe('mysql://root:test@h:1/test')
+    expect(s.url).toBe('mysql://root:test@h:1/test?allowPublicKeyRetrieval=true')
     expect(called('withTmpFs')[0]![0]).toHaveProperty('/var/lib/mysql')
   })
 })
@@ -240,7 +240,7 @@ describe('preset overrides', () => {
     const m = await startService('mysql', {
       env: { MYSQL_DATABASE: 'shop_test', MYSQL_ROOT_PASSWORD: 'r' },
     })
-    expect(m.url).toBe('mysql://root:r@h:1/shop_test')
+    expect(m.url).toBe('mysql://root:r@h:1/shop_test?allowPublicKeyRetrieval=true')
   })
 
   it('replaces the command, and turns tmpfs off', async () => {

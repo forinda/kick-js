@@ -165,7 +165,8 @@ describe.each(RUNTIMES)('tus on %s', (_name, runtime) => {
           .set('Upload-Metadata', 'a b c')
       ).status,
     ).toBe(400)
-    expect((await agent.head('/uploads/../../etc/passwd').set(TUS)).status).toBe(404)
+    // Refused either way: h3 2.1 answers a `..` segment with 400 before routing; others reach the route's 404.
+    expect([400, 404]).toContain((await agent.head('/uploads/../../etc/passwd').set(TUS)).status)
     expect((await agent.head('/uploads/..%2F..%2Fetc%2Fpasswd').set(TUS)).status).toBe(404)
     await agent
       .post('/uploads')
