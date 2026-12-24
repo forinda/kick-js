@@ -2,10 +2,11 @@
  * Sortable table headers: click to sort by a column, again to flip. The
  * arrow keeps its space on every column so headers don't shift.
  */
-import { createSignal, type Component, type JSX } from 'solid-js'
+import { createSignal, type Component } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 export function createSort<K extends string>(initial: K, initialDesc = true) {
-  const [key, setKey] = createSignal<K>(initial)
+  const [key, setKey] = createSignal<K>(initial as Exclude<K, Function>)
   const [desc, setDesc] = createSignal(initialDesc)
   const toggle = (k: K): void => {
     if (k === key()) setDesc((d) => !d)

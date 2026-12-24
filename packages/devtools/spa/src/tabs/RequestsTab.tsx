@@ -4,7 +4,7 @@
  * request whose route is known can be replayed in the API runner.
  */
 
-import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show, type Component } from 'solid-js'
 import { rpc, type RequestLogEntry } from '../lib/rpc'
 import { store, type RouteEntry } from '../lib/store'
 import { openApiRunner } from '../lib/api-runner'
@@ -62,10 +62,10 @@ export const RequestsTab: Component = () => {
       polling = false
     }
   }
-  onMount(() => {
+  onSettled(() => {
     void poll()
     const timer = setInterval(() => void poll(), POLL_MS)
-    onCleanup(() => clearInterval(timer))
+    return () => clearInterval(timer)
   })
 
   const filtered = createMemo(() => {
@@ -110,7 +110,7 @@ export const RequestsTab: Component = () => {
               <button
                 type="button"
                 onClick={() => setStatus(s)}
-                aria-pressed={status() === s}
+                aria-pressed={status() === s ? 'true' : 'false'}
                 class={chip(status() === s)}
               >
                 {s}
@@ -121,7 +121,7 @@ export const RequestsTab: Component = () => {
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
-            aria-pressed={paused()}
+            aria-pressed={paused() ? 'true' : 'false'}
             class={chip(paused())}
           >
             {paused() ? 'Paused' : 'Pause'}

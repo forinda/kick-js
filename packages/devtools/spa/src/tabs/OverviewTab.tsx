@@ -8,7 +8,7 @@
  * open); heap from `/_debug/runtime` when the sampler runs.
  */
 
-import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show, type Component } from 'solid-js'
 import { store } from '../lib/store'
 import { rpc, type RequestLogEntry } from '../lib/rpc'
 import { requestCounts, serverErrorCounts } from '../lib/traffic'
@@ -62,10 +62,10 @@ export const OverviewTab: Component = () => {
       polling = false
     }
   }
-  onMount(() => {
+  onSettled(() => {
     void poll()
     const timer = setInterval(() => void poll(), POLL_MS)
-    onCleanup(() => clearInterval(timer))
+    return () => clearInterval(timer)
   })
 
   const p95 = createMemo(() =>

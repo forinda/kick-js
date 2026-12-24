@@ -7,7 +7,7 @@
  * Overview, so they aren't repeated here.
  */
 
-import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show, type Component } from 'solid-js'
 import { rpc, type MetricsResponse, type RouteLatency } from '../lib/rpc'
 import { store, type RouteEntry } from '../lib/store'
 import { openApiRunner } from '../lib/api-runner'
@@ -42,10 +42,10 @@ export const MetricsTab: Component = () => {
       setError(err instanceof Error ? err.message : String(err))
     }
   }
-  onMount(() => {
+  onSettled(() => {
     void refresh()
     const timer = setInterval(() => void refresh(), 2000)
-    onCleanup(() => clearInterval(timer))
+    return () => clearInterval(timer)
   })
 
   const rows = createMemo<Row[]>(() => {
@@ -97,7 +97,7 @@ export const MetricsTab: Component = () => {
             {(p) => (
               <button
                 type="button"
-                aria-pressed={pct() === p}
+                aria-pressed={pct() === p ? 'true' : 'false'}
                 onClick={() => choosePct(p)}
                 class={`px-2.5 py-1 font-semibold ${
                   pct() === p

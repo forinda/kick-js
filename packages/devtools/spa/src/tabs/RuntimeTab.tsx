@@ -8,7 +8,7 @@
  * (one sample per second, with the memory health computed server-side).
  */
 
-import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show, type Component } from 'solid-js'
 import type { MemoryHealth, RuntimeSnapshot } from '@forinda/kickjs-devtools-kit'
 import { Chart } from '../lib/chart'
 import { post, rpc, subscribe, type ProcessInfo } from '../lib/rpc'
@@ -28,7 +28,7 @@ export const RuntimeTab: Component = () => {
     setHistory((prev) => mergeSamples(prev, snaps, HISTORY))
   }
 
-  onMount(() => {
+  onSettled(() => {
     rpc
       .runtime()
       .then((data) => {
@@ -46,7 +46,7 @@ export const RuntimeTab: Component = () => {
       },
       () => {},
     )
-    onCleanup(unsubscribe)
+    return unsubscribe
   })
 
   const latest = createMemo(() => history()[history().length - 1])

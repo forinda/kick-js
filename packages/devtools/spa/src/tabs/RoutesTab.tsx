@@ -104,7 +104,7 @@ export const RoutesTab: Component = () => {
               <button
                 type="button"
                 onClick={() => setMethod(m)}
-                aria-pressed={method() === m}
+                aria-pressed={method() === m ? 'true' : 'false'}
                 class={`px-2 py-0.5 text-[0.68rem] font-semibold rounded-md border ${
                   method() === m
                     ? 'bg-kick-500/20 text-kick-500 border-kick-500/30'
@@ -154,7 +154,7 @@ export const RoutesTab: Component = () => {
               <>
                 <button
                   type="button"
-                  aria-expanded={isOpen(controller)}
+                  aria-expanded={isOpen(controller) ? 'true' : 'false'}
                   onClick={() => toggle(controller)}
                   class="sticky top-0 z-1 flex w-full cursor-pointer items-center gap-1.5 border-0 border-b border-border bg-surface-2 px-2.5 py-1 text-left text-[0.72rem] font-semibold text-text-muted hover:text-text-body"
                 >

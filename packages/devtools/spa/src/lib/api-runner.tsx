@@ -18,16 +18,14 @@ import { flagEntries, metaSummary } from './route-meta'
 import { FlagValue } from './flag-value'
 import {
   createEffect,
-  on,
   createMemo,
   createSignal,
   For,
-  Index,
   Show,
   untrack,
   type Component,
-  type JSX,
 } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import { store, type RouteEntry } from './store'
 import { rpc } from './rpc'
 import { methodColor, statusPill } from './format'
@@ -212,7 +210,6 @@ export const ApiRunnerPanel: Component = () => {
   // remember them: they usually hold credentials.
   const [remember, setRemember] = createSignal(readRemember())
   const envStorage = () => (remember() ? localStorage : sessionStorage)
-  const otherStorage = () => (remember() ? sessionStorage : localStorage)
   const [envs, setEnvs] = createSignal<EnvironmentsState>(
     loadEnvironments(load<unknown>(envStorage, ENVIRONMENTS_KEY, null), {
       headers: loadRows(envStorage, DEFAULTS_KEY),
@@ -301,64 +298,78 @@ export const ApiRunnerPanel: Component = () => {
   let loadedKey: string | null = null
 
   // Load the route's saved inputs whenever a route is opened.
-  createEffect(() => {
-    const route = activeRoute()
-    openCount()
-    generation++
-    if (!route) return
-    let isNew = false
-    try {
-      isNew = localStorage.getItem(inputsKey(route)) === null
-    } catch {
-      /* storage unavailable */
-    }
-    const saved = pendingInputs ?? load(() => localStorage, inputsKey(route), emptyInputs(route))
-    pendingInputs = null
-    // Keep params in sync with the path even if the saved inputs are older.
-    const params = Object.fromEntries(pathParams(route.path).map((p) => [p, saved.params[p] ?? '']))
-    loadedKey = inputsKey(route)
-    setInputs({ ...saved, params })
-    setAwaitingPrefill(isNew)
-    setCaptureNote(null)
-    setEditorNote(null)
-    setResult(null)
-    setError(null)
-    setArmed(false)
-    // A request still running for the previous route won't clear this (its
-    // generation is stale), so the newly opened route starts idle.
-    setSending(false)
-  })
+  createEffect(
+    () => ({ route: activeRoute(), open: openCount() }),
+    ({ route }) => {
+      generation++
+      if (!route) return
+      let isNew = false
+      try {
+        isNew = localStorage.getItem(inputsKey(route)) === null
+      } catch {
+        /* storage unavailable */
+      }
+      const saved = pendingInputs ?? load(() => localStorage, inputsKey(route), emptyInputs(route))
+      pendingInputs = null
+      // Keep params in sync with the path even if the saved inputs are older.
+      const params = Object.fromEntries(
+        pathParams(route.path).map((p) => [p, saved.params[p] ?? '']),
+      )
+      loadedKey = inputsKey(route)
+      setInputs({ ...saved, params })
+      setAwaitingPrefill(isNew)
+      setCaptureNote(null)
+      setEditorNote(null)
+      setResult(null)
+      setError(null)
+      setArmed(false)
+      // A request still running for the previous route won't clear this (its
+      // generation is stale), so the newly opened route starts idle.
+      setSending(false)
+    },
+  )
 
-  createEffect(() => {
-    const route = activeRoute()
-    const current = inputs()
-    if (route && current && loadedKey === inputsKey(route)) {
-      save(() => localStorage, inputsKey(route), storableInputs(current))
-    }
-  })
+  createEffect(
+    () => ({ route: activeRoute(), current: inputs() }),
+    ({ route, current }) => {
+      if (route && current && loadedKey === inputsKey(route)) {
+        save(() => localStorage, inputsKey(route), storableInputs(current))
+      }
+    },
+  )
   // Write the environment where `remember` says, and clear the other storage so
   // switching the toggle moves it instead of leaving a copy behind.
-  createEffect(() => {
-    save(envStorage, ENVIRONMENTS_KEY, envs())
-    remove(otherStorage, ENVIRONMENTS_KEY)
-    // Carried over into the environments: the old keys aren't needed again.
-    for (const storage of [envStorage, otherStorage]) {
-      remove(storage, DEFAULTS_KEY)
-      remove(storage, VARIABLES_KEY)
-    }
-    save(() => localStorage, REMEMBER_KEY, remember())
-  })
-  createEffect(() => save(() => localStorage, SETTINGS_KEY, settings()))
-  createEffect(() => save(() => localStorage, HISTORY_KEY, history()))
-  createEffect(() => {
-    if (activeRoute()) loadSpec(settings().openApiUrl)
-  })
-  createEffect(() => {
-    const h = hints()
-    if (!h || !awaitingPrefill()) return
-    setAwaitingPrefill(false)
-    setInputs((prev) => (prev ? applyHints(prev, h) : prev))
-  })
+  createEffect(
+    () => ({ list: envs(), keep: remember() }),
+    ({ list, keep }) => {
+      const to = () => (keep ? localStorage : sessionStorage)
+      const other = () => (keep ? sessionStorage : localStorage)
+      save(to, ENVIRONMENTS_KEY, list)
+      remove(other, ENVIRONMENTS_KEY)
+      // Carried over into the environments: the old keys aren't needed again.
+      for (const storage of [to, other]) {
+        remove(storage, DEFAULTS_KEY)
+        remove(storage, VARIABLES_KEY)
+      }
+      save(() => localStorage, REMEMBER_KEY, keep)
+    },
+  )
+  createEffect(settings, (v) => save(() => localStorage, SETTINGS_KEY, v))
+  createEffect(history, (v) => save(() => localStorage, HISTORY_KEY, v))
+  createEffect(
+    () => (activeRoute() ? settings().openApiUrl : undefined),
+    (url) => {
+      if (url !== undefined) loadSpec(url)
+    },
+  )
+  createEffect(
+    () => (awaitingPrefill() ? hints() : undefined),
+    (h) => {
+      if (!h) return
+      setAwaitingPrefill(false)
+      setInputs((prev) => (prev ? applyHints(prev, h) : prev))
+    },
+  )
 
   const prepared = createMemo(() => {
     const route = activeRoute()
@@ -685,7 +696,7 @@ export const ApiRunnerPanel: Component = () => {
                     <button
                       type="button"
                       role="tab"
-                      aria-selected={tab() === t.id}
+                      aria-selected={tab() === t.id ? 'true' : 'false'}
                       onClick={() => setSheetTab(t.id)}
                       class={`-mb-px border-b-2 px-3 py-1.5 text-xs font-semibold ${
                         tab() === t.id
@@ -885,7 +896,9 @@ export const ApiRunnerPanel: Component = () => {
                                 {([mode, label]) => (
                                   <button
                                     type="button"
-                                    aria-pressed={(current().bodyMode ?? 'raw') === mode}
+                                    aria-pressed={
+                                      (current().bodyMode ?? 'raw') === mode ? 'true' : 'false'
+                                    }
                                     onClick={() => update({ bodyMode: mode })}
                                     class={`px-3 py-1 text-xs font-semibold rounded-lg border transition-colors ${
                                       (current().bodyMode ?? 'raw') === mode
@@ -998,7 +1011,7 @@ export const ApiRunnerPanel: Component = () => {
                       {(kind) => (
                         <button
                           type="button"
-                          aria-pressed={snippetKind() === kind}
+                          aria-pressed={snippetKind() === kind ? 'true' : 'false'}
                           onClick={() => setSnippetKind(kind)}
                           class={`px-3 py-1 text-xs font-semibold rounded-lg border transition-colors ${
                             snippetKind() === kind
@@ -1206,7 +1219,7 @@ export const ApiRunnerPanel: Component = () => {
                           {(on) => (
                             <button
                               type="button"
-                              aria-pressed={preview() === on}
+                              aria-pressed={preview() === on ? 'true' : 'false'}
                               onClick={() => setPreview(on)}
                               class={`px-2 py-0.5 text-[0.68rem] font-semibold rounded-md border ${
                                 preview() === on
@@ -1293,7 +1306,7 @@ const Section: Component<{
 
 /**
  * Multipart rows: a text field or a file picker each, plus one blank row.
- * `<Index>` for the same focus reason as `RowsEditor`.
+ * `<For keyed={false}>` for the same focus reason as `RowsEditor`.
  */
 const FormEditor: Component<{
   rows: FormRow[]
@@ -1309,7 +1322,7 @@ const FormEditor: Component<{
   }
   return (
     <div class="flex flex-col gap-2">
-      <Index each={rows()}>
+      <For keyed={false} each={rows()}>
         {(row, i) => (
           <div class="flex items-center gap-2">
             <input
@@ -1373,15 +1386,15 @@ const FormEditor: Component<{
             </button>
           </div>
         )}
-      </Index>
+      </For>
     </div>
   )
 }
 
 /**
  * Key/value rows with enable toggles; always shows one blank row to type into.
- * `<Index>` (keyed by position), not `<For>` (keyed by object identity): every
- * keystroke builds a new row object, and `<For>` would rebuild the input and
+ * `<For keyed={false}>` (keyed by position), not plain `<For>` (keyed by object identity):
+ * every keystroke builds a new row object, and a keyed `<For>` would rebuild the input and
  * drop focus on each one.
  */
 const RowsEditor: Component<{
@@ -1404,14 +1417,12 @@ const RowsEditor: Component<{
   const [expanded, setExpanded] = createSignal<number | null>(null)
   // Both are by index: kept across a switch, they'd reveal another set's row 0.
   createEffect(
-    on(
-      () => props.context,
-      () => {
-        setRevealed(new Set<number>())
-        setExpanded(null)
-      },
-      { defer: true },
-    ),
+    () => props.context,
+    () => {
+      setRevealed(new Set<number>())
+      setExpanded(null)
+    },
+    { defer: true },
   )
   const flip = (i: number) => {
     const next = new Set(revealed())
@@ -1449,7 +1460,7 @@ const RowsEditor: Component<{
   }
   return (
     <div class="flex flex-col gap-2" ref={(el) => (list = el)}>
-      <Index each={rows()}>
+      <For keyed={false} each={rows()}>
         {(row, i) => (
           <div
             class={`flex flex-col gap-1 ${dragging() === i ? 'opacity-50' : ''}`}
@@ -1465,8 +1476,8 @@ const RowsEditor: Component<{
               <button
                 type="button"
                 data-handle
-                draggable={i < props.rows.length}
-                tabIndex={i < props.rows.length ? 0 : -1}
+                draggable={i < props.rows.length ? 'true' : 'false'}
+                tabindex={i < props.rows.length ? 0 : -1}
                 aria-label={`Move row ${i + 1}: drag, or press up or down arrow`}
                 title="Drag, or ↑ / ↓, to reorder"
                 class={`shrink-0 select-none border-0 bg-transparent p-0 text-text-muted ${
@@ -1507,7 +1518,7 @@ const RowsEditor: Component<{
                   <button
                     type="button"
                     class={iconButton}
-                    aria-pressed={!masked(i)}
+                    aria-pressed={!masked(i) ? 'true' : 'false'}
                     aria-label={masked(i) ? 'Show value' : 'Hide value'}
                     title={masked(i) ? 'Show value' : 'Hide value'}
                     onClick={() => flip(i)}
@@ -1518,7 +1529,7 @@ const RowsEditor: Component<{
                 <button
                   type="button"
                   class={iconButton}
-                  aria-pressed={!!row().secret}
+                  aria-pressed={row().secret ? 'true' : 'false'}
                   aria-label={row().secret ? 'Secret: masked' : 'Mark as secret'}
                   title={row().secret ? 'Secret: masked — click to stop masking' : 'Mark as secret'}
                   onClick={() => set(i, { secret: !row().secret })}
@@ -1528,7 +1539,7 @@ const RowsEditor: Component<{
                 <button
                   type="button"
                   class={iconButton}
-                  aria-expanded={expanded() === i}
+                  aria-expanded={expanded() === i ? 'true' : 'false'}
                   aria-label="Edit the whole value"
                   title="Edit the whole value"
                   onClick={() => setExpanded(expanded() === i ? null : i)}
@@ -1552,7 +1563,7 @@ const RowsEditor: Component<{
                 class={`${inputClass} font-mono text-xs min-h-24 break-all`}
                 aria-label={`${row().key || 'value'} — whole value`}
                 value={masked(i) ? '•'.repeat(Math.min(row().value.length, 64)) : row().value}
-                readOnly={masked(i)}
+                readonly={masked(i)}
                 onInput={(e) => set(i, { value: e.currentTarget.value })}
               />
               <Show when={masked(i)}>
@@ -1561,7 +1572,7 @@ const RowsEditor: Component<{
             </Show>
           </div>
         )}
-      </Index>
+      </For>
     </div>
   )
 }
@@ -1682,7 +1693,7 @@ const EnvironmentsSheet: Component<{
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={e.id === current().id}
+                  aria-selected={e.id === current().id ? 'true' : 'false'}
                   onClick={() => setSelected(e.id)}
                   class={`px-3 py-1 text-xs font-semibold rounded-lg border transition-colors ${
                     e.id === current().id

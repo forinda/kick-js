@@ -8,7 +8,7 @@
  * Per namespace, the query, event and data are remembered in this browser.
  */
 
-import { createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js'
+import { createSignal, For, onCleanup, onSettled, Show, type Component } from 'solid-js'
 import { rpc } from '../lib/rpc'
 import { store, storeActions } from '../lib/store'
 import { SplitPane } from '../lib/split-pane'
@@ -64,10 +64,10 @@ export const SocketsTab: Component = () => {
       // keep the last stats
     }
   }
-  onMount(() => {
+  onSettled(() => {
     void refresh()
     const timer = setInterval(() => void refresh(), 2000)
-    onCleanup(() => clearInterval(timer))
+    return () => clearInterval(timer)
   })
 
   const list = (
