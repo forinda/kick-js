@@ -22,6 +22,7 @@ import type { CompileMode, CompilePgOptions } from './compile-pg'
 import type { FindManyOptions, QueryNamespace, TableQueryNamespace } from './types'
 import type { TableSnapshot } from '../snapshot/types'
 import { RelationalQueryCancelledError } from './errors'
+import { relationWalks } from '../client/codec-plugin'
 
 /**
  * Dialect-specific compile function. PG ships `compilePg`;
@@ -91,7 +92,7 @@ function makeTableNamespace<DB, Table extends keyof DB & string>(
         tables,
         'many',
       )
-      const rows = await execute(qb, compiled, signal)
+      const rows = await execute(qb, compiled, signal, opts)
       return rows as never
     },
 
@@ -107,7 +108,7 @@ function makeTableNamespace<DB, Table extends keyof DB & string>(
         tables,
         'first',
       )
-      const rows = await execute(qb, compiled, signal)
+      const rows = await execute(qb, compiled, signal, opts)
       return (rows[0] ?? null) as never
     },
 
@@ -119,8 +120,8 @@ function makeTableNamespace<DB, Table extends keyof DB & string>(
         compile(qb as Kysely<any>, table, opts as CompilePgOptions, relations, tables, mode)
       const [many, count] = await Promise.all([compileAs('many'), compileAs('count')])
       const [rows, counted] = await Promise.all([
-        execute(qb, many, signal),
-        execute(qb, count, signal),
+        execute(qb, many, signal, opts),
+        execute(qb, count, signal, opts),
       ])
       // pg returns count(*) as a bigint string; SQLite and MySQL as a number.
       const total = Number((counted[0] as { total: number | string | bigint }).total)
@@ -139,7 +140,7 @@ function makeTableNamespace<DB, Table extends keyof DB & string>(
         tables,
         'unique',
       )
-      const rows = await execute(qb, compiled, signal)
+      const rows = await execute(qb, compiled, signal, opts)
       return (rows[0] ?? null) as never
     },
   } as unknown as TableQueryNamespace<DB, Table>
@@ -168,11 +169,23 @@ function assertNotAlreadyAborted(signal: AbortSignal | undefined): void {
  * Every client connection has a `cancelQuery` (a no-op on better-sqlite3,
  * which runs synchronously), so the strategy works on every dialect.
  */
+/** Every relation key a `with` clause nests, at any depth. */
+function withKeys(clause: FindManyOptions['with'], out = new Set<string>()): Set<string> {
+  for (const [key, value] of Object.entries(clause ?? {})) {
+    out.add(key)
+    if (value && typeof value === 'object') withKeys((value as FindManyOptions).with, out)
+  }
+  return out
+}
+
 async function execute<DB>(
   qb: Kysely<DB>,
   compiled: CompiledQuery,
-  signal?: AbortSignal,
+  signal: AbortSignal | undefined,
+  opts: FindManyOptions,
 ): Promise<unknown[]> {
+  // Tells the codec plugin which result keys hold related rows (see `relationWalks`).
+  if (opts.with) relationWalks.set(compiled.queryId, withKeys(opts.with))
   try {
     const result = await (
       qb as unknown as {

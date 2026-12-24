@@ -59,6 +59,22 @@ import { unwrapTable, type TableDecl } from '../dsl/table'
 /** Map of column name → encoder/decoder. Built once at createDbClient time. */
 export type CodecMap = Map<string, (value: unknown) => unknown>
 
+/**
+ * The relation keys a `db.query` call nests, at every depth, by the `queryId` of the query it runs.
+ * Set by the relational query builder, which builds a fresh query per call, so the id is never
+ * shared. Any other query — the query builder, raw SQL — has no entry and walks nothing: a column
+ * named like a relation is decoded as that column.
+ */
+export const relationWalks = new WeakMap<object, ReadonlySet<string>>()
+
+/** Related rows as `db.query` returns them: an array or object, or JSON text of one. */
+function isRelationPayload(value: unknown): boolean {
+  if (Array.isArray(value) || isPlainObject(value)) return true
+  if (typeof value !== 'string') return false
+  const first = value.trimStart()[0]
+  return first === '[' || first === '{'
+}
+
 export class CodecPlugin implements KyselyPlugin {
   constructor(
     private encoders: CodecMap,
@@ -98,7 +114,8 @@ export class CodecPlugin implements KyselyPlugin {
   async transformResult(args: PluginTransformResultArgs): Promise<QueryResult<UnknownRow>> {
     if (this.decoders.size === 0 && this.nestedDecoders.size === 0) return args.result
     const skip = this.skipped.get(args.queryId)
-    const rows = args.result.rows.map((row) => this.decodeRow(row, false, skip))
+    const walk = this.relationKeys.size > 0 ? relationWalks.get(args.queryId) : undefined
+    const rows = args.result.rows.map((row) => this.decodeRow(row, false, skip, walk))
     return { ...args.result, rows }
   }
 
@@ -254,7 +271,12 @@ export class CodecPlugin implements KyselyPlugin {
 
   // ---------------------------- result side ----------------------------
 
-  private decodeRow(row: UnknownRow, nested = false, skip?: ReadonlySet<string>): UnknownRow {
+  private decodeRow(
+    row: UnknownRow,
+    nested = false,
+    skip?: ReadonlySet<string>,
+    walk?: ReadonlySet<string>,
+  ): UnknownRow {
     let mutated = false
     const out: Record<string, unknown> = {}
     for (const key of Object.keys(row)) {
@@ -262,11 +284,13 @@ export class CodecPlugin implements KyselyPlugin {
       const decoder = skip?.has(key)
         ? undefined
         : (this.decoders.get(key) ?? (nested ? this.nestedDecoders.get(key) : undefined))
-      if (decoder && value !== null && value !== undefined) {
-        out[key] = decoder(value)
+      // ponytail: one key set per query, not per depth — a nested row's own column named like a
+      // relation selected elsewhere in the same query is walked too. Track per depth if that bites.
+      if (walk?.has(key) && isRelationPayload(value)) {
+        out[key] = this.decodeNested(value, walk)
         mutated = true
-      } else if (this.relationKeys.has(key) && value !== null && value !== undefined) {
-        out[key] = this.decodeNested(value)
+      } else if (decoder && value !== null && value !== undefined) {
+        out[key] = decoder(value)
         mutated = true
       } else {
         out[key] = value
@@ -280,7 +304,7 @@ export class CodecPlugin implements KyselyPlugin {
    * object (`one`) — JSON text on SQLite and MySQL, which the JSON-results
    * plugin would parse later, but the codecs have to run on the parsed rows.
    */
-  private decodeNested(value: unknown): unknown {
+  private decodeNested(value: unknown, walk: ReadonlySet<string>): unknown {
     let parsed = value
     if (typeof value === 'string') {
       try {
@@ -291,12 +315,14 @@ export class CodecPlugin implements KyselyPlugin {
     }
     if (Array.isArray(parsed)) {
       return parsed.map((item) =>
-        isPlainObject(item) ? this.decodeRow(item as UnknownRow, true) : item,
+        isPlainObject(item) ? this.decodeRow(item as UnknownRow, true, undefined, walk) : item,
       )
     }
     // Not a relation payload — an ordinary column that happens to share a
     // relation's name. Leave its value exactly as stored.
-    return isPlainObject(parsed) ? this.decodeRow(parsed as UnknownRow, true) : value
+    return isPlainObject(parsed)
+      ? this.decodeRow(parsed as UnknownRow, true, undefined, walk)
+      : value
   }
 }
 

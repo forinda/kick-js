@@ -20,6 +20,7 @@ import {
   CodecPlugin,
   buildDecoderMap,
   buildEncoderMap,
+  relationWalks,
   type CodecMap,
 } from '../../src/client/codec-plugin'
 import {
@@ -448,5 +449,28 @@ describe('buildEncoderMap()', () => {
   it('returns an empty map for null / non-object schemas', () => {
     expect(buildEncoderMap(null).size).toBe(0)
     expect(buildEncoderMap(undefined).size).toBe(0)
+  })
+})
+
+describe('CodecPlugin relation walks', () => {
+  it('walks a registered key only when it holds related rows, else runs its decoder', async () => {
+    const decoders: CodecMap = new Map<string, (v: unknown) => unknown>([
+      ['tag', (v: unknown) => `decoded:${String(v)}`],
+      ['n', (v: unknown) => Number(v) * 2],
+    ])
+    const plugin = new CodecPlugin(new Map(), decoders, new Set(['tag']))
+    const queryId = { queryId: 'walk' }
+    relationWalks.set(queryId, new Set(['tag']))
+    const result = await plugin.transformResult({
+      result: { rows: [{ tag: 5 }, { tag: '[{"n":1}]' }] } as QueryResult<UnknownRow>,
+      queryId: queryId as never,
+    })
+    expect(result.rows).toEqual([{ tag: 'decoded:5' }, { tag: [{ n: 2 }] }])
+  })
+
+  it('walks nothing for a query db.query did not register', async () => {
+    const plugin = new CodecPlugin(new Map(), new Map(), new Set(['tag']))
+    const result = await plugin.transformResult(fakeArgs([{ tag: '[{"n":1}]' }]))
+    expect(result.rows).toEqual([{ tag: '[{"n":1}]' }])
   })
 })
