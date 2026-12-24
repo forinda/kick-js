@@ -310,7 +310,10 @@ export function buildDecoderMap(schema: unknown, dialect?: string): CodecMap {
           sqliteDecimalDecoder(type) ??
           sqliteJsonDecoder(type) ??
           (type === 'boolean' ? fromSqliteBoolean : undefined)
-      : undefined,
+      : dialect === 'mysql'
+        ? // boolean() is TINYINT(1): mysql2 reads it, and JSON_OBJECT nests it, as 1 / 0.
+          (type) => (type === 'boolean' ? fromSqliteBoolean : undefined)
+        : undefined,
   )
 }
 

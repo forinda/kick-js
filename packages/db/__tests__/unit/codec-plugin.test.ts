@@ -22,7 +22,7 @@ import {
   buildEncoderMap,
   type CodecMap,
 } from '../../src/client/codec-plugin'
-import { customType, table, serial, varchar } from '../../src/index'
+import { boolean, customType, table, serial, varchar } from '../../src/index'
 
 type Encrypted = string & { readonly __brand: 'Encrypted' }
 
@@ -294,6 +294,27 @@ describe('buildDecoderMap()', () => {
   it('returns an empty map for null / non-object schemas', () => {
     expect(buildDecoderMap(null).size).toBe(0)
     expect(buildDecoderMap('schema').size).toBe(0)
+  })
+})
+
+describe('buildDecoderMap() — booleans on MySQL (#1194)', () => {
+  const users = table('users', {
+    id: serial().primaryKey(),
+    active: boolean().notNull().default(true),
+    verified: boolean(),
+  })
+
+  it('reads TINYINT(1) 1 / 0 as true / false, and leaves null alone', () => {
+    const map = buildDecoderMap({ users }, 'mysql')
+    const active = map.get('active')!
+    expect(active(1)).toBe(true)
+    expect(active(0)).toBe(false)
+    expect(map.get('verified')!(null)).toBe(null)
+    expect(map.has('id')).toBe(false)
+  })
+
+  it('Postgres keeps its driver booleans: no decoder', () => {
+    expect(buildDecoderMap({ users }, 'postgres').has('active')).toBe(false)
   })
 })
 

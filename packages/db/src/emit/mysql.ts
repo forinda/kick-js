@@ -155,11 +155,15 @@ function mysqlString(text: string): string {
 }
 
 function emitColumnDecl(c: ColumnSnapshot, inlinePk = false, autoIncrement = false): string {
-  let s = `${ident(c.name)} ${mysqlType(c.type)}`
+  const type = mysqlType(c.type)
+  let s = `${ident(c.name)} ${type}`
   if (c.generated) {
     s += ` GENERATED ALWAYS AS (${c.generated.expression}) ${c.generated.stored ? 'STORED' : 'VIRTUAL'}`
   }
   if (!c.nullable) s += ' NOT NULL'
+  // A bare TIMESTAMP is NOT NULL DEFAULT '0000-00-00 00:00:00' wherever
+  // explicit_defaults_for_timestamp is OFF (MariaDB 10.6's default); saying NULL keeps it nullable.
+  else if (type.startsWith('TIMESTAMP')) s += ' NULL'
   if (c.default !== null) s += ` DEFAULT ${mysqlDefault(c.default, c.type, c.defaultSql)}`
   if (inlinePk) s += ' AUTO_INCREMENT PRIMARY KEY'
   else if (autoIncrement) s += ' AUTO_INCREMENT'
