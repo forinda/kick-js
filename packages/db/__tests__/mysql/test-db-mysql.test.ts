@@ -29,7 +29,8 @@ let migrationsDir: string
 
 beforeAll(async () => {
   container = await new MySqlContainer('mysql:8.4').start()
-  server = container.getConnectionUri(true)
+  // mysql2 3.27+ needs this to authenticate against a fresh caching_sha2_password server over plain TCP.
+  server = `${container.getConnectionUri(true)}?allowPublicKeyRetrieval=true`
   dir = await mkdtemp(path.join(here, '../fixtures/tmp-test-db-mysql-'))
   const schemaPath = path.join(dir, 'schema.ts')
   await writeFile(

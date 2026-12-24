@@ -141,8 +141,10 @@ const PRESETS = {
     env: { MYSQL_ROOT_PASSWORD: 'test', MYSQL_DATABASE: 'test' },
     // The init run logs "ready for connections" on port 0; the real server on 3306.
     waitFor: { log: /ready for connections.*port: 3306/ },
+    // mysql2 3.27+ won't fetch the server's RSA key over plain TCP unless told to; caching_sha2_password
+    // needs it on a fresh server. Fine for a throwaway local container.
     url: (host: string, port: number, env: Record<string, string>) =>
-      `mysql://root:${enc(env.MYSQL_ROOT_PASSWORD)}@${host}:${port}/${enc(env.MYSQL_DATABASE)}`,
+      `mysql://root:${enc(env.MYSQL_ROOT_PASSWORD)}@${host}:${port}/${enc(env.MYSQL_DATABASE)}?allowPublicKeyRetrieval=true`,
     tmpfs: { '/var/lib/mysql': 'rw' },
     command: ['--innodb-flush-log-at-trx-commit=0', '--sync-binlog=0'],
   },
