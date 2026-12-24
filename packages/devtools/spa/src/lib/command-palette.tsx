@@ -3,7 +3,7 @@
  * a route (opens the API runner), a DI token (opens its detail), or runs a
  * dashboard action. Arrow keys move, Enter runs, Escape closes.
  */
-import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show, type Component } from 'solid-js'
 import { filterItems, type PaletteItem } from './palette-core'
 import { Icon } from './icons'
 
@@ -36,7 +36,7 @@ export const CommandPalette: Component<{ items: () => PaletteItem[] }> = (props)
     item.run()
   }
 
-  onMount(() => {
+  onSettled(() => {
     const onKey = (e: KeyboardEvent): void => {
       // Escape closes from anywhere in the palette, not just the input.
       if (e.key === 'Escape' && open()) {
@@ -54,7 +54,7 @@ export const CommandPalette: Component<{ items: () => PaletteItem[] }> = (props)
       }
     }
     document.addEventListener('keydown', onKey)
-    onCleanup(() => document.removeEventListener('keydown', onKey))
+    return () => document.removeEventListener('keydown', onKey)
   })
 
   const onInputKey = (e: KeyboardEvent): void => {
@@ -132,7 +132,7 @@ export const CommandPalette: Component<{ items: () => PaletteItem[] }> = (props)
                     <button
                       type="button"
                       role="option"
-                      aria-selected={i() === index()}
+                      aria-selected={i() === index() ? 'true' : 'false'}
                       class={`flex w-full cursor-pointer items-center gap-2.5 rounded-md border-none px-2 py-1.5 text-left text-[0.82rem] ${
                         i() === index()
                           ? 'bg-accent/15 text-text-strong'

@@ -63,9 +63,9 @@ export function mountFontEffect(): void {
     sans: getComputedStyle(root).getPropertyValue('--font-sans').trim() || 'sans-serif',
     mono: getComputedStyle(root).getPropertyValue('--font-mono').trim() || 'monospace',
   }
-  createEffect(() => {
+  createEffect(fonts, (f) => {
     for (const slot of ['sans', 'mono'] as const) {
-      const stack = fontStack(fonts()[slot], defaults[slot])
+      const stack = fontStack(f[slot], defaults[slot])
       if (stack) root.style.setProperty(`--font-${slot}`, stack)
       else root.style.removeProperty(`--font-${slot}`)
     }

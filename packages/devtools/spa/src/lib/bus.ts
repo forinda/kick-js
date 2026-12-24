@@ -6,7 +6,7 @@
 // burn a server connection slot for every tab the user clicks.
 //
 // We start collecting events as soon as `bootBus()` runs (called from
-// App.tsx onMount), not on first tab-activate, so the log captures
+// App.tsx onSettled), not on first tab-activate, so the log captures
 // events emitted before the user opens the tab. The buffer is capped
 // to bound memory: when full, oldest events are evicted FIFO.
 //
@@ -80,7 +80,7 @@ export function clearRecentEvents(): void {
 /**
  * Imperative access to the singleton bus for code that needs to
  * subscribe or publish outside the buffered activity-log helpers.
- * Returns `null` until `bootBus()` runs (called from App.tsx onMount).
+ * Returns `null` until `bootBus()` runs (called from App.tsx onSettled).
  */
 export function getBus(): KickEventBus | null {
   return busInstance

@@ -9,10 +9,8 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  Index,
-  on,
-  onCleanup,
-  onMount,
+  For,
+  onSettled,
   Show,
   type Component,
 } from 'solid-js'
@@ -42,7 +40,7 @@ export const JobsTab: Component = () => {
   const [queueCount, setQueueCount] = createSignal(store.queues().queues.length)
   // Job tools report through `/jobs`, which the store's queue list doesn't cover:
   // an app with only those opens here, and the chip counts them.
-  onMount(() => {
+  onSettled(() => {
     void Promise.all([rpc.jobs(), rpc.cron()])
       .then(([{ sources }, { jobs }]) => {
         const queues = sources.reduce((n, s) => n + s.queues.length, 0)
@@ -64,7 +62,7 @@ export const JobsTab: Component = () => {
   const button = (v: View, label: string, count: number) => (
     <button
       type="button"
-      aria-pressed={view() === v}
+      aria-pressed={view() === v ? 'true' : 'false'}
       onClick={() => pick(v)}
       class={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
         view() === v
@@ -120,7 +118,7 @@ const CronPanel: Component = () => {
   /** The page in force, if the list shrank under the one that was picked. */
   const current = createMemo(() => Math.min(page(), lastPage()))
   const visible = createMemo(() => pageOf(shown(), page(), pageSize()))
-  // <Index> keeps rows by position: when the filter or a reload changes which
+  // keyed={false} keeps rows by position: when the filter or a reload changes which
   // job sits in a row, an armed Run now could end up on another job's button.
   // Disarm whenever the visible jobs change; a refresh of the same jobs keeps it.
   // A memo, so the effect sees a change only when the names do: `on` alone
@@ -130,7 +128,13 @@ const CronPanel: Component = () => {
       .map((job) => job.name)
       .join('\n'),
   )
-  createEffect(on(visibleNames, () => setArmed(null), { defer: true }))
+  createEffect(
+    visibleNames,
+    () => {
+      setArmed(null)
+    },
+    { defer: true },
+  )
 
   const refresh = async (): Promise<void> => {
     try {
@@ -141,10 +145,10 @@ const CronPanel: Component = () => {
     }
     setNow(Date.now())
   }
-  onMount(() => {
+  onSettled(() => {
     void refresh()
     const timer = setInterval(() => void refresh(), 2000)
-    onCleanup(() => clearInterval(timer))
+    return () => clearInterval(timer)
   })
 
   // Running a job does real work (a sweep, a send) — the first click arms it.
@@ -221,8 +225,8 @@ const CronPanel: Component = () => {
               </tr>
             </thead>
             <tbody>
-              {/* <Index>: a refresh brings new objects; rows update in place, so an armed Run now keeps focus. */}
-              <Index each={visible()}>
+              {/* keyed={false}: a refresh brings new objects; rows update in place, so an armed Run now keeps focus. */}
+              <For keyed={false} each={visible()}>
                 {(job) => (
                   <tr
                     class={`border-t border-border/60 align-top ${job().enabled ? '' : 'opacity-60'}`}
@@ -317,7 +321,7 @@ const CronPanel: Component = () => {
                     </td>
                   </tr>
                 )}
-              </Index>
+              </For>
             </tbody>
           </table>
         </Show>

@@ -198,7 +198,7 @@ Both factories take the same `mysql2/promise` pool (or any structurally compatib
 
 Notes:
 
-- **MySQL 8.0+ / MariaDB 10.5+ required.** The relational query layer compiles to `JSON_ARRAYAGG`, which shipped in those versions. `mysqlAdapter()` checks the version lazily on first connection and throws `KickDbError` (`KICK_DB_RELATIONAL_NOT_SUPPORTED`) on older servers. The version parser detects MariaDB vs MySQL and applies the correct floor.
+- **MySQL 8.0+ / MariaDB 10.5+ required.** The relational query layer compiles to `JSON_ARRAYAGG`, which shipped in those versions. `mysqlAdapter()` checks the version lazily on first connection and throws `KickDbError` (`KICK_DB_RELATIONAL_NOT_SUPPORTED`) on older servers. The version parser detects MariaDB vs MySQL and applies the correct floor. On the first `db.query` call the client also runs `select version()` once. On MariaDB it then compiles relations without `CAST(… AS JSON)` and without a derived table, which MariaDB rejects. Everything else is the same SQL on both.
 - Like SQLite, JSON aggregation returns TEXT and is parsed back transparently.
 - **Multi-statement migrations** — mysql2's default `query()` rejects multi-statement SQL. The adapter splits generated migration blobs at top-level `;` boundaries (respecting string literals and comments) so they apply against default mysql2 settings.
 - **`introspect()` works** — `kick db introspect` reverse-engineers the live database (via `information_schema`) and `kick db migrate` runs dialect-normalised drift detection. Introspected types reflect the declared MySQL types (`uuid()` reads back as `char(36)`).

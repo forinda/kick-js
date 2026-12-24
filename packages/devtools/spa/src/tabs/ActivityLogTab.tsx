@@ -133,7 +133,7 @@ export const ActivityLogTab: Component = () => {
               {([ns, count]) => (
                 <button
                   type="button"
-                  aria-pressed={!hidden().has(ns)}
+                  aria-pressed={!hidden().has(ns) ? 'true' : 'false'}
                   onClick={() => toggleNamespace(ns)}
                   class={`flex items-center gap-1 rounded-md border border-border-strong px-1.5 py-0.5 text-[0.68rem] font-semibold ${
                     hidden().has(ns) ? 'opacity-40' : 'bg-surface-2'

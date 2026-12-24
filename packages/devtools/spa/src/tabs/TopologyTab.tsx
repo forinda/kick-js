@@ -9,7 +9,7 @@
  * Fetches `/_debug/topology` on open and every 5s.
  */
 
-import { createMemo, createSignal, For, onCleanup, onMount, Show, type Component } from 'solid-js'
+import { createMemo, createSignal, For, onSettled, Show, type Component } from 'solid-js'
 import type {
   IntrospectionSnapshot,
   LifecycleHook,
@@ -34,10 +34,10 @@ export const TopologyTab: Component = () => {
       setError(err instanceof Error ? err.message : String(err))
     }
   }
-  onMount(() => {
+  onSettled(() => {
     void refresh()
     const timer = setInterval(() => void refresh(), 5000)
-    onCleanup(() => clearInterval(timer))
+    return () => clearInterval(timer)
   })
 
   /** A hovered token it provides or requires, or a hovered plugin / adapter name that is this one. */

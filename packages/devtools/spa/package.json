@@ -2,7 +2,7 @@
   "name": "@forinda/kickjs-devtools-spa",
   "version": "3.2.0",
   "private": true,
-  "description": "DevTools panel SPA — built with Vite + Solid, output committed to ../public/spa/",
+  "description": "DevTools panel SPA \u2014 built with Vite + Solid, output committed to ../public/spa/",
   "type": "module",
   "scripts": {
     "build": "vite build",
@@ -10,10 +10,11 @@
   },
   "devDependencies": {
     "@forinda/kickjs-devtools-kit": "workspace:*",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@solidjs/web": "^2.0.6",
     "@tailwindcss/vite": "^4.3.5",
-    "solid-js": "^1.9.19",
+    "solid-js": "^2.0.6",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.5",
-    "vite-plugin-solid": "^2.11.17"
+    "vite": "^8.4.5"
   }
 }
