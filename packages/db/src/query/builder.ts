@@ -119,8 +119,8 @@ function makeTableNamespace<DB, Table extends keyof DB & string>(
       const compileAs = (mode: CompileMode) =>
         compile(qb as Kysely<any>, table, opts as CompilePgOptions, relations, tables, mode)
       const [rows, counted] = await Promise.all([
-        execute(qb, compileAs('many'), signal),
-        execute(qb, compileAs('count'), signal),
+        execute(qb, compileAs('many'), signal, opts),
+        execute(qb, compileAs('count'), signal, opts),
       ])
       // pg returns count(*) as a bigint string; SQLite and MySQL as a number.
       const total = Number((counted[0] as { total: number | string | bigint }).total)
@@ -180,11 +180,11 @@ function withKeys(clause: FindManyOptions['with'], out = new Set<string>()): Set
 async function execute<DB>(
   qb: Kysely<DB>,
   compiled: CompiledQuery,
-  signal?: AbortSignal,
-  opts?: FindManyOptions,
+  signal: AbortSignal | undefined,
+  opts: FindManyOptions,
 ): Promise<unknown[]> {
   // Tells the codec plugin which result keys hold related rows (see `relationWalks`).
-  if (opts?.with) relationWalks.set(compiled.queryId, withKeys(opts.with))
+  if (opts.with) relationWalks.set(compiled.queryId, withKeys(opts.with))
   try {
     const result = await (
       qb as unknown as {

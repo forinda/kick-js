@@ -92,4 +92,15 @@ describe('relation keys on SQLite (#1197)', () => {
     const [row] = await db.selectFrom('prefs').selectAll().execute()
     expect(row!.pets).toEqual({ kind: 'SelectionNode' })
   })
+
+  it('decodes findManyAndCount rows the same as findMany', async () => {
+    const db = make()
+    await db.insertInto('users').values({ active: true }).execute()
+    await db.insertInto('pets').values({ ownerId: 1, active: false }).execute()
+    const opts = { with: { pets: { with: { owner: true } } } } as const
+    const { data, total } = await db.query.users.findManyAndCount(opts)
+    expect(total).toBe(1)
+    expect(data).toEqual(await db.query.users.findMany(opts))
+    expect(data[0]!.pets[0]!.owner!.active).toBe(true)
+  })
 })

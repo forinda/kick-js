@@ -454,7 +454,7 @@ describe('buildEncoderMap()', () => {
 
 describe('CodecPlugin relation walks', () => {
   it('walks a registered key only when it holds related rows, else runs its decoder', async () => {
-    const decoders: CodecMap = new Map([
+    const decoders: CodecMap = new Map<string, (v: unknown) => unknown>([
       ['tag', (v: unknown) => `decoded:${String(v)}`],
       ['n', (v: unknown) => Number(v) * 2],
     ])
