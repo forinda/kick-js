@@ -28,13 +28,16 @@ import type {
   UnknownRow,
 } from 'kysely'
 import {
+  AliasNode,
   BinaryOperationNode,
   ColumnNode,
   ColumnUpdateNode,
+  IdentifierNode,
   OperationNodeTransformer,
   ReferenceNode,
   InsertQueryNode,
   PrimitiveValueListNode,
+  SelectQueryNode,
   UpdateQueryNode,
   ValueListNode,
   ValueNode,
@@ -67,8 +70,13 @@ export class CodecPlugin implements KyselyPlugin {
     private nestedDecoders: CodecMap = new Map(),
   ) {}
 
+  /** Per query: output names a boolean decoder must skip (see {@link aliasedBooleans}). */
+  private skipped = new WeakMap<object, ReadonlySet<string>>()
+
   transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
     let node = args.node
+    const skip = this.aliasedBooleans(node)
+    if (skip) this.skipped.set(args.queryId, skip)
     if (this.comparisonEncoders.size > 0) {
       node = new ComparisonEncoder(this.comparisonEncoders).transformNode(node)
     }
@@ -80,8 +88,32 @@ export class CodecPlugin implements KyselyPlugin {
 
   async transformResult(args: PluginTransformResultArgs): Promise<QueryResult<UnknownRow>> {
     if (this.decoders.size === 0 && this.nestedDecoders.size === 0) return args.result
-    const rows = args.result.rows.map((row) => this.decodeRow(row))
+    const skip = this.skipped.get(args.queryId)
+    const rows = args.result.rows.map((row) => this.decodeRow(row, false, skip))
     return { ...args.result, rows }
+  }
+
+  /**
+   * Decoders are keyed by output name, so `count(*) as active` or `jobs.status as active` would
+   * read as the boolean column `active`. A selection aliased to a boolean decoder's name keeps
+   * its value unless it is that same-named column.
+   */
+  private aliasedBooleans(node: RootOperationNode): ReadonlySet<string> | undefined {
+    const selections = SelectQueryNode.is(node)
+      ? node.selections
+      : (node as { returning?: { selections?: SelectQueryNode['selections'] } }).returning
+          ?.selections
+    let skip: Set<string> | undefined
+    for (const { selection } of selections ?? []) {
+      if (!AliasNode.is(selection) || !IdentifierNode.is(selection.alias)) continue
+      const name = selection.alias.name
+      if (this.decoders.get(name) !== fromSqliteBoolean) continue
+      const inner = selection.node
+      const sameColumn =
+        ReferenceNode.is(inner) && ColumnNode.is(inner.column) && inner.column.column.name === name
+      if (!sameColumn) (skip ??= new Set()).add(name)
+    }
+    return skip
   }
 
   // ---------------------------- query side ----------------------------
@@ -192,12 +224,14 @@ export class CodecPlugin implements KyselyPlugin {
 
   // ---------------------------- result side ----------------------------
 
-  private decodeRow(row: UnknownRow, nested = false): UnknownRow {
+  private decodeRow(row: UnknownRow, nested = false, skip?: ReadonlySet<string>): UnknownRow {
     let mutated = false
     const out: Record<string, unknown> = {}
     for (const key of Object.keys(row)) {
       const value = (row as Record<string, unknown>)[key]
-      const decoder = this.decoders.get(key) ?? (nested ? this.nestedDecoders.get(key) : undefined)
+      const decoder = skip?.has(key)
+        ? undefined
+        : (this.decoders.get(key) ?? (nested ? this.nestedDecoders.get(key) : undefined))
       if (decoder && value !== null && value !== undefined) {
         out[key] = decoder(value)
         mutated = true

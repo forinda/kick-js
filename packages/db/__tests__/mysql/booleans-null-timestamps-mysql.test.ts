@@ -16,6 +16,7 @@ import {
   timestamptz,
 } from '@forinda/kickjs-db'
 import { mysqlDialect } from '@forinda/kickjs-db/mysql'
+import { sql } from 'kysely'
 
 const owners = table('owners', {
   id: serial().primaryKey(),
@@ -94,6 +95,24 @@ describe('MySQL booleans and nullable timestamps', () => {
       Tom: false,
       Kit: null,
     })
+
+    // An alias that only shares the boolean column's name keeps its value.
+    const counted = await db
+      .selectFrom('pets')
+      .select(sql<number>`count(*)`.as('active'))
+      .executeTakeFirstOrThrow()
+    expect(counted.active).toBe(3)
+    const renamed = await db
+      .selectFrom('pets')
+      .select('pets.ownerId as vaccinated')
+      .executeTakeFirstOrThrow()
+    expect(renamed.vaccinated).toBe(1)
+    // The column itself, aliased to its own name, is still a boolean.
+    const own = await db
+      .selectFrom('owners')
+      .select('owners.active as active')
+      .executeTakeFirstOrThrow()
+    expect(own.active).toBe(true)
 
     const pet = await db.query.pets.findFirst({
       where: (_p, eb) => eb('name', '=', 'Tom'),
