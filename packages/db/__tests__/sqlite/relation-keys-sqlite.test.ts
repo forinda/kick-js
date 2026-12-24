@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import Database from 'better-sqlite3'
+import { sql } from 'kysely'
 import {
   boolean,
   createDbClient,
@@ -68,5 +69,27 @@ describe('relation keys on SQLite (#1197)', () => {
     await db.insertInto('pets').values({ ownerId: 1, active: false }).execute()
     const user = await db.query.users.findFirst({ with: { pets: true } })
     expect(user!.pets).toEqual([{ id: 1, ownerId: 1, active: false }])
+  })
+
+  it('decodes an aliased expression named like a relation as the column (review)', async () => {
+    const prefs = table('prefs', { id: serial().primaryKey(), pets: json() })
+    const db = make({ users, pets, prefs, userRelations, petRelations })
+    await db
+      .insertInto('prefs')
+      .values({ pets: { active: 1 } })
+      .execute()
+    const [row] = await db.selectFrom('prefs').select(sql.ref('pets').as('pets')).execute()
+    expect(row!.pets).toEqual({ active: 1 })
+  })
+
+  it('writes a json value that looks like a query node (review)', async () => {
+    const prefs = table('prefs', { id: serial().primaryKey(), pets: json() })
+    const db = make({ users, pets, prefs, userRelations, petRelations })
+    await db
+      .insertInto('prefs')
+      .values({ pets: { kind: 'SelectionNode' } })
+      .execute()
+    const [row] = await db.selectFrom('prefs').selectAll().execute()
+    expect(row!.pets).toEqual({ kind: 'SelectionNode' })
   })
 })
