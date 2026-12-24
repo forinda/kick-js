@@ -458,6 +458,7 @@ export class Container {
   }
 
   /** A parent's binding `name` changed: rebuild what this child built on it, and tell its children. */
+  // oxlint-disable-next-line no-unused-private-class-members -- called on child containers, which the rule doesn't count
   private invalidateDependentsOf(name: string): void {
     for (const [token, reg] of this.registrations) {
       if (reg.dependencies.includes(name)) this.invalidate(token)
@@ -628,6 +629,7 @@ export class Container {
   }
 
   /** Whether this container or a parent binds `token` normally — what outranks a child's fallback. */
+  // oxlint-disable-next-line no-unused-private-class-members -- called on the parent container, which the rule doesn't count
   private bindsNormally(token: any): boolean {
     return this.normalBinding(token) !== undefined || (this.parent?.bindsNormally(token) ?? false)
   }

@@ -44,6 +44,7 @@ export class DashboardPanel {
   }
 
   /** Re-point the open panel at a new base URL / token and re-render. */
+  // oxlint-disable-next-line no-unused-private-class-members -- called on DashboardPanel.currentPanel, which the rule doesn't count
   private update(baseUrl: string, token: string | undefined): void {
     if (this.baseUrl === baseUrl && this.token === token) return
     this.baseUrl = baseUrl

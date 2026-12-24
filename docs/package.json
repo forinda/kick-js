@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@clarusjs/content": "0.16.0",
+    "@clarusjs/deploy": "0.1.1",
     "@clarusjs/theme-docs": "0.14.0",
     "@fontsource-variable/bricolage-grotesque": "5.3.2",
     "@fontsource-variable/geist": "5.3.1",
