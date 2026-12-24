@@ -51,7 +51,7 @@ import { CustomColumnBuilder } from '../custom-type'
 import { SQLITE_DATE_DECODERS, SQLITE_DATE_ENCODERS, fromSqliteBoolean } from './sqlite-dates'
 import { sqliteDecimalDecoder } from './sqlite-decimals'
 import { sqliteJsonDecoder, sqliteJsonEncoder } from './sqlite-json'
-import { nestedDateDecoder } from './nested-dates'
+import { dateStringDecoder, nestedDateDecoder } from './nested-dates'
 import type { DialectDateOptions } from '../dialect-marker'
 import type { ColumnBuilder } from '../dsl/columns/types'
 import { unwrapTable, type TableDecl } from '../dsl/table'
@@ -375,7 +375,11 @@ export function collectRelationKeys(schema: unknown): Set<string> {
  * Walk a schema record and collect decoders from every column whose
  * builder is a `CustomColumnBuilder` with a `fromDriver` codec set.
  */
-export function buildDecoderMap(schema: unknown, dialect?: string): CodecMap {
+export function buildDecoderMap(
+  schema: unknown,
+  dialect?: string,
+  dates?: DialectDateOptions,
+): CodecMap {
   const map = collectCodecs(
     schema,
     'fromDriver',
@@ -389,6 +393,9 @@ export function buildDecoderMap(schema: unknown, dialect?: string): CodecMap {
         ? // boolean() is TINYINT(1): mysql2 reads it, and JSON_OBJECT nests it, as 1 / 0.
           (type) => (type === 'boolean' ? fromSqliteBoolean : undefined)
         : undefined,
+    false,
+    // The zone the driver read a date in: mysql2's `timezone`, else local midnight.
+    dateStringDecoder(dialect === 'mysql' ? (dates?.timezone ?? 'local') : 'local'),
   )
   if (dialect === 'mysql' && map.size > 0) dropSharedBooleanNames(schema, map)
   return map
@@ -448,12 +455,24 @@ const MODE_DECODERS: Record<string, ((value: unknown) => unknown) | undefined> =
   string: (v) => (v == null ? v : String(v)),
 }
 
+function modeDecoder(
+  col: ColumnBuilder,
+  name: string,
+  dateString: (value: unknown) => unknown,
+): ((value: unknown) => unknown) | undefined {
+  const mode = col.__state().mode
+  if (!mode) return undefined
+  return mode === 'string' && col.toJSON(name).type === 'date' ? dateString : MODE_DECODERS[mode]
+}
+
 function collectCodecs(
   schema: unknown,
   key: 'toDriver' | 'fromDriver',
   /** The codec for a built-in column type this dialect's driver doesn't convert, by column type. */
   builtins?: (type: string) => ((value: unknown) => unknown) | undefined,
   builtinsOnly = false,
+  /** `date({ mode: 'string' })`'s decoder; local midnight unless the dialect says otherwise. */
+  dateString: (value: unknown) => unknown = dateStringDecoder('local'),
 ): CodecMap {
   const out: CodecMap = new Map()
   if (!schema || typeof schema !== 'object') return out
@@ -476,7 +495,7 @@ function collectCodecs(
           ? builtinsOnly
             ? undefined
             : (col[key] as ((v: unknown) => unknown) | undefined)
-          : ((key === 'fromDriver' ? MODE_DECODERS[col.__state().mode ?? ''] : undefined) ??
+          : ((key === 'fromDriver' ? modeDecoder(col, colName, dateString) : undefined) ??
             builtins?.(col.toJSON(colName).type))
       if (!fn) continue
 

@@ -22,7 +22,16 @@ import {
   buildEncoderMap,
   type CodecMap,
 } from '../../src/client/codec-plugin'
-import { boolean, customType, integer, relations, table, serial, varchar } from '../../src/index'
+import {
+  boolean,
+  customType,
+  date,
+  integer,
+  relations,
+  table,
+  serial,
+  varchar,
+} from '../../src/index'
 
 type Encrypted = string & { readonly __brand: 'Encrypted' }
 
@@ -338,6 +347,31 @@ describe('buildDecoderMap() — booleans on MySQL (#1194)', () => {
 
   it('Postgres keeps its driver booleans: no decoder', () => {
     expect(buildDecoderMap({ users }, 'postgres').has('active')).toBe(false)
+  })
+})
+
+describe("buildDecoderMap() — date({ mode: 'string' }) (#1195)", () => {
+  const people = table('people', {
+    id: serial().primaryKey(),
+    dob: date({ mode: 'string' }).notNull(),
+    joined: date(),
+  })
+
+  it('Postgres reads the local-midnight Date as its calendar day', () => {
+    const dob = buildDecoderMap({ people }, 'postgres').get('dob')!
+    expect(dob(new Date(2015, 2, 2))).toBe('2015-03-02')
+    expect(buildDecoderMap({ people }, 'postgres').has('joined')).toBe(false)
+  })
+
+  it("MySQL reads it in the pool's timezone", () => {
+    const dob = buildDecoderMap({ people }, 'mysql', { timezone: 'Z', dateStrings: false }).get(
+      'dob',
+    )!
+    expect(dob(new Date('2015-03-02T00:00:00Z'))).toBe('2015-03-02')
+  })
+
+  it('SQLite keeps the stored YYYY-MM-DD', () => {
+    expect(buildDecoderMap({ people }, 'sqlite').get('dob')!('2015-03-02')).toBe('2015-03-02')
   })
 })
 

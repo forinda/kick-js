@@ -73,3 +73,31 @@ export function nestedDateDecoder(
   }
   return undefined
 }
+
+const pad = (n: number, width = 2) => String(n).padStart(width, '0')
+
+/**
+ * `date({ mode: 'string' })`: the calendar day as `YYYY-MM-DD`, on every dialect. A driver that
+ * returns a `Date` read it at midnight in `zone` — `'local'` (node-postgres, mysql2's default),
+ * `'Z'`, or an offset like `'+02:00'` (mysql2's `timezone`) — so the day is taken in that zone.
+ */
+export function dateStringDecoder(zone: string): Decoder {
+  const offset =
+    zone === 'local'
+      ? undefined
+      : zone === 'Z' || /^utc$/i.test(zone)
+        ? 0
+        : (() => {
+            const m = /^([+-])(\d{2}):?(\d{2})$/.exec(zone)
+            return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : undefined
+          })()
+  return (v) => {
+    if (typeof v === 'string') return /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : v
+    if (!(v instanceof Date) || Number.isNaN(v.getTime())) return v
+    if (offset === undefined) {
+      return `${pad(v.getFullYear(), 4)}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}`
+    }
+    const d = new Date(v.getTime() + offset * 60_000)
+    return `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+  }
+}
