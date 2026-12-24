@@ -73,3 +73,25 @@ describe('renderEnvExample', () => {
     expect(renderEnvExample({ env: [], sections: [] })).not.toContain('App env schema')
   })
 })
+
+describe('withoutEnvFiles (#1187)', () => {
+  it('turns dotenv off while the app is described, then restores the setting', async () => {
+    const { withoutEnvFiles } = await import('../src/commands/env')
+    process.env.KICKJS_ENV_FILE = '.env.ci'
+    const seen = await withoutEnvFiles(async () => process.env.KICKJS_ENV_FILE)
+    expect(seen).toBe('off')
+    expect(process.env.KICKJS_ENV_FILE).toBe('.env.ci')
+    delete process.env.KICKJS_ENV_FILE
+  })
+
+  it('restores an unset value, even when describing throws', async () => {
+    const { withoutEnvFiles } = await import('../src/commands/env')
+    delete process.env.KICKJS_ENV_FILE
+    await expect(
+      withoutEnvFiles(async () => {
+        throw new Error('boom')
+      }),
+    ).rejects.toThrow('boom')
+    expect('KICKJS_ENV_FILE' in process.env).toBe(false)
+  })
+})
