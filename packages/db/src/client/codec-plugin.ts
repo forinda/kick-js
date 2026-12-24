@@ -301,7 +301,7 @@ export function collectRelationKeys(schema: unknown): Set<string> {
  * builder is a `CustomColumnBuilder` with a `fromDriver` codec set.
  */
 export function buildDecoderMap(schema: unknown, dialect?: string): CodecMap {
-  return collectCodecs(
+  const map = collectCodecs(
     schema,
     'fromDriver',
     dialect === 'sqlite'
@@ -315,6 +315,25 @@ export function buildDecoderMap(schema: unknown, dialect?: string): CodecMap {
           (type) => (type === 'boolean' ? fromSqliteBoolean : undefined)
         : undefined,
   )
+  if (dialect === 'mysql' && map.size > 0) dropSharedBooleanNames(schema, map)
+  return map
+}
+
+/**
+ * Decoders are keyed by column name, so a boolean decoder would also turn another table's
+ * same-named number into true / false, or stand in for a relation of that name. On MySQL
+ * such a name keeps its stored value (1 / 0), as before booleans were decoded there.
+ */
+function dropSharedBooleanNames(schema: unknown, map: CodecMap): void {
+  const shared = collectRelationKeys(schema)
+  for (const exported of Object.values(schema as Record<string, unknown>)) {
+    const value = unwrapTable(exported)
+    if (!value || !isTableDecl(value)) continue
+    for (const [name, col] of Object.entries(value.__columns)) {
+      if (col.toJSON(name).type !== 'boolean') shared.add(name)
+    }
+  }
+  for (const name of shared) if (map.get(name) === fromSqliteBoolean) map.delete(name)
 }
 
 /**
