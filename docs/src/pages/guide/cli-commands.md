@@ -354,6 +354,8 @@ kick env example            # write .env.example
 kick env example --check    # exit 1 if it's missing or stale — for CI
 ```
 
+The app is loaded without its `.env` files, as in a clean checkout, so the file comes out the same on a dev machine and in CI. Variables exported in the shell still count: if app code chooses a section from one (`S3_BUCKET` set, so S3), run the command without it.
+
 ```bash
 # ── App env schema ──
 # PORT=3000

@@ -86,6 +86,23 @@ export function renderEnvExample(config: ConfigDescription): string {
  * instead of started and the env loaders in describe mode, then ask the app
  * to describe its config. Nothing listens; no environment is validated.
  */
+/**
+ * Run `fn` with kickjs's dotenv loading off (`KICKJS_ENV_FILE=off`). App code can branch on env
+ * values (`s3Configured() ? s3() : disk()`), so a local `.env` would change which sections the
+ * app declares, and `.env.example` would differ between a dev machine and CI.
+ */
+export async function withoutEnvFiles<T>(fn: () => Promise<T>): Promise<T> {
+  const had = 'KICKJS_ENV_FILE' in process.env
+  const before = process.env.KICKJS_ENV_FILE
+  process.env.KICKJS_ENV_FILE = 'off'
+  try {
+    return await fn()
+  } finally {
+    if (had) process.env.KICKJS_ENV_FILE = before
+    else delete process.env.KICKJS_ENV_FILE
+  }
+}
+
 async function describeProject(cwd: string, entry: string): Promise<ConfigDescription> {
   const entryPath = resolve(cwd, entry)
   if (!existsSync(entryPath)) throw new Error(`${entry} not found`)
@@ -107,25 +124,29 @@ async function describeProject(cwd: string, entry: string): Promise<ConfigDescri
   // Keep the kickjs Vite plugin's typegen from running for a one-off load.
   g[TYPEGEN_OWNER_KEY] = 'kick-env'
 
-  const server = await createServer({
-    configFile,
-    root: cwd,
-    logLevel: 'error',
-    appType: 'custom',
-    server: { middlewareMode: true, hmr: false, watch: null },
+  // Off from here: vite.config.ts can import @forinda/kickjs (env-watch-plugin), which loads
+  // dotenv on import.
+  return withoutEnvFiles(async () => {
+    const server = await createServer({
+      configFile,
+      root: cwd,
+      logLevel: 'error',
+      appType: 'custom',
+      server: { middlewareMode: true, hmr: false, watch: null },
+    })
+    try {
+      await server.ssrLoadModule(entryPath)
+    } finally {
+      delete g[ENTRY_CAPTURE]
+      delete g[DESCRIBE_CONFIG]
+      delete g[TYPEGEN_OWNER_KEY]
+      await server.close()
+    }
+    if (!captured) {
+      throw new Error(`${entry} finished loading without calling bootstrap()`)
+    }
+    return captured.describeConfig()
   })
-  try {
-    await server.ssrLoadModule(entryPath)
-  } finally {
-    delete g[ENTRY_CAPTURE]
-    delete g[DESCRIBE_CONFIG]
-    delete g[TYPEGEN_OWNER_KEY]
-    await server.close()
-  }
-  if (!captured) {
-    throw new Error(`${entry} finished loading without calling bootstrap()`)
-  }
-  return captured.describeConfig()
 }
 
 export function registerEnvCommand(program: Command): void {
