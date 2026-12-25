@@ -1,5 +1,15 @@
 # @forinda/kickjs-db
 
+## 9.0.0
+
+### Major Changes
+
+- [#1208](https://github.com/forinda/kick-js/pull/1208) [`bdd9b8b`](https://github.com/forinda/kick-js/commit/bdd9b8bcde590103ce44665e4e0a6391870f63b0) Thanks [@forinda](https://github.com/forinda)! - Unreviewed migrations are now refused in every environment, including `NODE_ENV=development`. The scaffolded `.env` sets `NODE_ENV=development`, so the old dev-only bypass skipped review against whatever database `DATABASE_URL` pointed at. To let unreviewed migrations apply while iterating locally, set `allowUnreviewedInDev: true` in the db config (or pass it to `migrateLatest()` / `kickDbAdapter`). It still applies only while `NODE_ENV=development`.
+
+### Patch Changes
+
+- [#1210](https://github.com/forinda/kick-js/pull/1210) [`95bb198`](https://github.com/forinda/kick-js/commit/95bb198f1560e39aac504a1053326c3d0d409e74) Thanks [@forinda](https://github.com/forinda)! - A generated `down.sql` drops child tables before their parents, so rolling back a migration that created related tables no longer fails with "cannot drop table … because other objects depend on it" when the parent's name sorts after the child's. For tables that reference each other in a cycle, the foreign-key drops are kept ahead of the table drops.
+
 ## 8.15.0
 
 ### Minor Changes
