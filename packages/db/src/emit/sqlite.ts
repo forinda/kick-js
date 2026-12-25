@@ -52,6 +52,10 @@ export interface SqliteEmitContext {
 export function emitSqlite(changes: ChangeSet, ctx: SqliteEmitContext = {}): string {
   const createdTables = new Set<string>()
   for (const c of changes) if (c.kind === 'createTable') createdTables.add(c.table.name)
+  // A table this set drops is never rebuilt either: a down migration keeps the
+  // key drops of tables in a reference cycle, which DROP TABLE covers here.
+  const droppedTables = new Set<string>()
+  for (const c of changes) if (c.kind === 'dropTable') droppedTables.add(c.table.name)
 
   // Tables that need a rebuild (an ALTER SQLite can't express). A table
   // created in this same change set is never rebuilt — its FKs inline into
@@ -65,7 +69,7 @@ export function emitSqlite(changes: ChangeSet, ctx: SqliteEmitContext = {}): str
   const rebuildTables = new Set<string>()
   for (const c of changes) {
     const t = perTableName(c)
-    if (!t || createdTables.has(t)) continue
+    if (!t || createdTables.has(t) || droppedTables.has(t)) continue
     if (
       // SQLite can't ADD COLUMN a stored generated column.
       (c.kind === 'addColumn' && c.column.generated?.stored) ||
