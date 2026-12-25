@@ -1,5 +1,13 @@
 # @forinda/kickjs-db
 
+## 9.0.3
+
+### Patch Changes
+
+- [#1219](https://github.com/forinda/kick-js/pull/1219) [`8a26095`](https://github.com/forinda/kick-js/commit/8a26095f1accbedac9870ab57a67fd9bdcaa4965) Thanks [@forinda](https://github.com/forinda)! - Aliased selections: a later column of the same name (`select(['issued_on as total', 'total'])`, or a later `selectAll()`) now decides how that key is read, as the driver does. An alias over a derived table's or CTE's output isn't decoded with the schema column of that name, while a reference naming a schema table (`invoice.total as amount`) still is, next to a derived source. `sql.ref('col').as('x')` decodes as `col`. Clones of one builder run at the same time no longer decode each other's keys: a key they read differently keeps the driver's value.
+
+- [#1220](https://github.com/forinda/kick-js/pull/1220) [`bcdf317`](https://github.com/forinda/kick-js/commit/bcdf317632bb750fba76cddd14845a14407cb6f1) Thanks [@forinda](https://github.com/forinda)! - `createPgTestDb`'s `drop()` no longer fails with `permission denied to terminate process` (`42501`) when the role isn't a superuser and autovacuum is working in the test database: it retries the drop without `FORCE`, which cancels autovacuum itself. Template clean-up does the same.
+
 ## 9.0.2
 
 ### Patch Changes
