@@ -1,5 +1,11 @@
 # @forinda/kickjs-db
 
+## 9.0.1
+
+### Patch Changes
+
+- [#1213](https://github.com/forinda/kick-js/pull/1213) [`0c295d7`](https://github.com/forinda/kick-js/commit/0c295d74ff48b55ef2f120f8b2a39f1f8275e841) Thanks [@forinda](https://github.com/forinda)! - On PostgreSQL 18, deleting a row that an `ON DELETE RESTRICT` foreign key protects (SQLSTATE `23001`, `restrict_violation`) now throws `ForeignKeyViolationError`, the same error as `NO ACTION` keys (`23503`).
+
 ## 9.0.0
 
 ### Major Changes
