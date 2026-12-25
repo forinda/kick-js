@@ -1,5 +1,11 @@
 import type { Change, ChangeSet } from '../diff/types'
-import type { ColumnSnapshot, PolicySnapshot, RoleSnapshot, TableSnapshot } from '../snapshot/types'
+import type {
+  CheckSnapshot,
+  ColumnSnapshot,
+  PolicySnapshot,
+  RoleSnapshot,
+  TableSnapshot,
+} from '../snapshot/types'
 import { primaryKeyOf, snapshotTableName } from '../snapshot/name'
 import { quoteIdent, quoteLiteral, allowsExpressionDefault, isFunctionCall } from './identifiers'
 import { alterTypeAddValue, alterTypeRenameTo, renderAlterType } from './alter-type'
@@ -209,6 +215,7 @@ function emitRemoveEnumValueRecreate(change: {
   removed: readonly string[]
   values: readonly string[]
   affectedColumns: readonly { table: string; column: string; default: string | null }[]
+  checks?: readonly { table: string; check: CheckSnapshot }[]
 }): string {
   const safeName = sanitizeForLineComment(quoteIdent(change.enum))
   const removedList = change.removed.map((v) => sanitizeForLineComment(quoteLiteral(v))).join(', ')
@@ -234,7 +241,13 @@ function emitRemoveEnumValueRecreate(change: {
     `-- value will fail loudly rather than silently coerce.`,
   ]
 
+  // A check comparing the column with a literal stays bound to the renamed
+  // type and breaks the swap: take the checks off around it.
+  const checks = change.checks ?? []
   const body: string[] = [
+    ...checks.map(
+      (c) => `ALTER TABLE ${quoteIdent(c.table)} DROP CONSTRAINT ${quoteIdent(c.check.name)};`,
+    ),
     renderAlterType(alterTypeRenameTo(change.enum, oldTypeRawName)),
     `CREATE TYPE ${typeName} AS ENUM (${valuesList});`,
   ]
@@ -262,6 +275,11 @@ function emitRemoveEnumValueRecreate(change: {
         `ALTER TABLE ${tableIdent} ALTER COLUMN ${columnIdent} SET DEFAULT ${literal}::${typeName};`,
       )
     }
+  }
+  for (const c of checks) {
+    body.push(
+      `ALTER TABLE ${quoteIdent(c.table)} ADD CONSTRAINT ${quoteIdent(c.check.name)} CHECK (${c.check.expression});`,
+    )
   }
   body.push(`DROP TYPE ${oldTypeName};`)
 

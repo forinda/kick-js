@@ -343,6 +343,10 @@ kick db migrate up --confirm-enum-drop
 
 At `kick db generate` time, the Postgres path also probes for composite-type references to the enum (the rename-recreate `USING`-cast can't reach into composite fields) and aborts with `CompositeEnumReferenceError` if any exist.
 
+Check constraints on the tables that use the enum are dropped before the type swap and added back after it, because a check comparing the column with a literal stays bound to the old type. Views and partial indexes over those columns are not handled: rewrite the migration by hand if you have them.
+
+The `down.sql` of a migration that **adds** a value removes it again with the same rename-recreate. It fails while any row holds the added value, so update those rows before rolling back.
+
 ## Primary keys and CHECKs
 
 Changing a table's primary key — other columns, another order, a new name — generates a key change rather than a column change:

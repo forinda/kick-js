@@ -128,6 +128,12 @@ export interface AddEnumValue {
   value: string
   /** When set, emit `ALTER TYPE … ADD VALUE 'x' BEFORE 'y'`. */
   before?: string
+  /**
+   * What the down migration needs to take the value out again: the enum as
+   * it was before, and its columns and table checks in the prior snapshot.
+   * The inverse is a `removeEnumValue` built from it (#1222).
+   */
+  revert?: Pick<RemoveEnumValue, 'values' | 'affectedColumns' | 'checks'>
 }
 
 /**
@@ -162,6 +168,12 @@ export interface RemoveEnumValue {
    * this is non-null.
    */
   affectedColumns: readonly { table: string; column: string; default: string | null }[]
+  /**
+   * Check constraints on the affected tables. A check comparing the column
+   * with a literal stays bound to the renamed type, so the swap fails unless
+   * they are dropped before it and added back after.
+   */
+  checks?: readonly { table: string; check: CheckSnapshot }[]
 }
 
 /** A table's primary key as a change sees it. Empty `columns` = no key. */

@@ -384,7 +384,7 @@ async function writeMigration(p: WriteMigrationParams): Promise<GenerateResult> 
 
   const downHeader = generatedBanner()
   const downDraft = p.draft
-    ? '-- DRAFT: ambiguous reverses present (drop column / drop table / type change). Audit before applying.\n'
+    ? '-- DRAFT: ambiguous reverses present (drop column / drop table / type change / enum value added or removed). Audit before applying.\n'
     : ''
   const downHint = p.code
     ? '-- Written in TypeScript: migration.ts runs instead of this file.\n'

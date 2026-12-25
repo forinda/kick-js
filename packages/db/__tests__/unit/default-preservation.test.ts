@@ -171,6 +171,18 @@ describe('M5.A.1 — diff guard against removed-value-as-default', () => {
     }
   })
 
+  it('throws for a bare default as the DSL and introspection store it', () => {
+    const prev = snapshotWith({ enumValues: ['active', 'legacy'], columnDefault: 'legacy' })
+    const next = snapshotWith({ enumValues: ['active'], columnDefault: 'legacy' })
+    expect(() => diff(prev, next)).toThrow(RemovedValueAsDefaultError)
+  })
+
+  it('quotes a bare default before restoring it after the swap', () => {
+    const prev = snapshotWith({ enumValues: ['active', 'legacy'], columnDefault: 'active' })
+    const next = snapshotWith({ enumValues: ['active'], columnDefault: 'active' })
+    expect(emitPg(diff(prev, next))).toContain(`SET DEFAULT 'active'::"status";`)
+  })
+
   it('does NOT throw when the default is one of the surviving values', () => {
     const prev = snapshotWith({
       enumValues: ['active', 'banned', 'legacy'],

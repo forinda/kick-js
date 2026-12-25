@@ -174,7 +174,7 @@ CREATE TYPE "task_status" AS ENUM ('todo', 'in_progress', 'done');
 CREATE TABLE "tasks" (..., "status" "task_status" NOT NULL DEFAULT 'todo', ...);
 ```
 
-Adding values mid-list emits `ALTER TYPE … ADD VALUE … BEFORE …` so existing column data round-trips. Removing values requires a manual migration (PG doesn't support `DROP VALUE` without recreating the type).
+Adding values mid-list emits `ALTER TYPE … ADD VALUE … BEFORE …` so existing column data round-trips. Removing values recreates the type (PG has no `DROP VALUE`); see [Enum value removal](./database/migrations.md#enum-value-removal).
 
 ## Multi-file schemas
 
