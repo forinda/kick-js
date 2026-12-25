@@ -1,5 +1,11 @@
 # @forinda/kickjs-db
 
+## 9.0.2
+
+### Patch Changes
+
+- [#1216](https://github.com/forinda/kick-js/pull/1216) [`617dfb9`](https://github.com/forinda/kick-js/commit/617dfb986d9089900a45df22ef98c6d9ce6014dc) Thanks [@forinda](https://github.com/forinda)! - A column renamed in `select()` (`'issued_on as day'`, `'invoice.total as amount'`, or in `returning()`) now converts to its declared type like the column itself: a `date({ mode: 'string' })` stays a string, a `bigint({ mode: 'number' })` a number. An expression aliased to a column's name (`count(*) as total`) is no longer decoded with that column's codec.
+
 ## 9.0.1
 
 ### Patch Changes
