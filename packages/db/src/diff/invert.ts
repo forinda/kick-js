@@ -95,18 +95,32 @@ function childrenFirst(
       for (const fk of c.table.foreignKeys) ref(snapshotTableName(c.table), fk.refTable)
     } else if (c.kind === 'addForeignKey') ref(c.table, c.fk.refTable)
   }
-  const left = ordered.filter((c) => c.kind === 'dropTable')
+  const drops = ordered.filter((c) => c.kind === 'dropTable')
   const name = (c: Change) => snapshotTableName((c as { table: TableSnapshot }).table)
-  const sorted: Change[] = []
-  const cyclic = new Set<string>()
-  while (left.length > 0) {
-    // A table no other remaining table references can go now.
-    const i = left.findIndex((t) => !left.some((o) => o !== t && refs.get(name(o))?.has(name(t))))
-    if (i === -1) {
-      for (const t of left) cyclic.add(name(t))
-      sorted.push(...left.splice(0))
-    } else sorted.push(...left.splice(i, 1))
+  const byName = new Map(drops.map((c) => [name(c), c]))
+  // Kahn: a table can go once no remaining dropped table references it.
+  const referencedBy = new Map<string, number>()
+  for (const [t] of byName) {
+    for (const target of refs.get(t) ?? []) {
+      if (byName.has(target)) referencedBy.set(target, (referencedBy.get(target) ?? 0) + 1)
+    }
   }
+  const ready = [...byName.keys()].filter((t) => !referencedBy.get(t))
+  const sorted: Change[] = []
+  for (let i = 0; i < ready.length; i++) {
+    const t = ready[i]!
+    sorted.push(byName.get(t)!)
+    byName.delete(t)
+    for (const target of refs.get(t) ?? []) {
+      if (!byName.has(target)) continue
+      const n = referencedBy.get(target)! - 1
+      referencedBy.set(target, n)
+      if (n === 0) ready.push(target)
+    }
+  }
+  // What's left sits in or behind a reference cycle: keep its order.
+  const cyclic = new Set(byName.keys())
+  sorted.push(...byName.values())
   let next = 0
   return { ordered: ordered.map((c) => (c.kind === 'dropTable' ? sorted[next++]! : c)), cyclic }
 }

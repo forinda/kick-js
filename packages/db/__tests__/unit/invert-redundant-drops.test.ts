@@ -100,7 +100,8 @@ describe('invertChanges — drop order (#1209)', () => {
     ]
     const out = drops(forward)
     expect(out.filter((x) => x.startsWith('fk:')).toSorted()).toEqual(['fk:a_b_fk', 'fk:b_a_fk'])
-    // Both keys go before either table.
+    // Both tables still drop, and both keys go before either table.
+    expect(out.filter((x) => !x.startsWith('fk:')).toSorted()).toEqual(['a', 'b'])
     expect(out.slice(0, 2).every((x) => x.startsWith('fk:'))).toBe(true)
   })
 })
