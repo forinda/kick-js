@@ -73,4 +73,56 @@ describe('aliased selections on Postgres', () => {
       .executeTakeFirstOrThrow()
     expect(returned.amount).toBe(600)
   }, 30_000)
+
+  it('reads a key by the selection the driver keeps: the last one of that name', async () => {
+    const db = createDbClient({ schema, dialect: pgDialect({ pool }) })
+    const bare = await db
+      .selectFrom('invoice')
+      .select(['issued_on as total', 'total'])
+      .executeTakeFirstOrThrow()
+    expect(bare.total).toBe(600)
+    const all = await db
+      .selectFrom('invoice')
+      .select('issued_on as total')
+      .selectAll()
+      .executeTakeFirstOrThrow()
+    expect(all.total).toBe(600)
+  }, 30_000)
+
+  it("doesn't take a schema codec for a derived table's output name", async () => {
+    const db = createDbClient({ schema, dialect: pgDialect({ pool }) })
+    const row = await db
+      .selectFrom((qb) => qb.selectFrom('invoice').select('issued_on as total').as('s'))
+      .select('s.total as t')
+      .executeTakeFirstOrThrow()
+    expect(typeof row.t).not.toBe('number')
+  }, 30_000)
+
+  it('keeps an alias decoded through sql.ref', async () => {
+    const db = createDbClient({ schema, dialect: pgDialect({ pool }) })
+    const row = await db
+      .selectFrom('invoice')
+      .select(sql.ref<number>('total').as('amount'))
+      .executeTakeFirstOrThrow()
+    expect(row.amount).toBe(600)
+  }, 30_000)
+
+  it("doesn't cross-decode clones of one builder run at once", async () => {
+    const db = createDbClient({ schema, dialect: pgDialect({ pool }) })
+    const base = db.selectFrom('invoice')
+    const [renamed, plain] = await Promise.all([
+      base.select('issued_on as total').executeTakeFirstOrThrow(),
+      base.select('total').executeTakeFirstOrThrow(),
+    ])
+    expect(typeof renamed.total).not.toBe('number')
+    expect([600, '600']).toContain(plain.total)
+    // Pages and their count share a builder; their keys don't clash, so both decode.
+    const page = db.selectFrom('invoice')
+    const [rows, [{ n }]] = await Promise.all([
+      page.select(['issued_on as day', 'total']).execute(),
+      page.select((eb) => eb.fn.countAll<number>().as('n')).execute(),
+    ])
+    expect(rows[0]).toEqual({ day: '2026-01-04', total: 600 })
+    expect(Number(n)).toBe(1)
+  }, 30_000)
 })

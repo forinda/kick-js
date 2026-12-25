@@ -37,6 +37,8 @@ import {
   ReferenceNode,
   InsertQueryNode,
   PrimitiveValueListNode,
+  RawNode,
+  SelectAllNode,
   SelectQueryNode,
   TableNode,
   UpdateQueryNode,
@@ -62,9 +64,25 @@ export type CodecMap = Map<string, (value: unknown) => unknown>
 /** What a query's result keys stand for. */
 interface QueryOutputs {
   /** Aliased selections: alias → the column it selects, or undefined for any other expression. */
-  aliases?: ReadonlyMap<string, string | undefined>
+  aliases?: Map<string, string | undefined>
   /** The sources can't all be schema tables, so a boolean name may not be the boolean column. */
   skipBooleans: boolean
+  /** The query's result keys; undefined when unknown (`*`, raw SQL). */
+  keys?: ReadonlySet<string>
+  /** Keys that clones sharing this query's id read differently (see `recordOutputs`). */
+  ambiguous?: Set<string>
+}
+
+/** The column a selection reads: a reference, or `sql.ref()`'s raw wrapper around one. */
+function referencedColumn(node: OperationNode): string | undefined {
+  if (
+    RawNode.is(node) &&
+    node.parameters.length === 1 &&
+    node.sqlFragments.every((f) => f === '')
+  ) {
+    node = node.parameters[0]
+  }
+  return ReferenceNode.is(node) && ColumnNode.is(node.column) ? node.column.column.name : undefined
 }
 
 /**
@@ -108,7 +126,7 @@ export class CodecPlugin implements KyselyPlugin {
 
   transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
     let node = args.node
-    if (this.decoders.size > 0) this.outputs.set(args.queryId, this.queryOutputs(node))
+    if (this.decoders.size > 0) this.recordOutputs(args.queryId, this.queryOutputs(node))
     if (this.comparisonEncoders.size > 0) {
       node = new ComparisonEncoder(this.comparisonEncoders).transformNode(node)
     }
@@ -151,17 +169,57 @@ export class CodecPlugin implements KyselyPlugin {
       // Raw SQL and anything else: nothing says where a column came from.
       unknownSources = true
     }
+    // In selection order: a driver keeps the last of two same-named columns.
     let aliases: Map<string, string | undefined> | undefined
+    let keys: Set<string> | undefined = selections && new Set()
     for (const { selection } of selections ?? []) {
-      if (!AliasNode.is(selection) || !IdentifierNode.is(selection.alias)) continue
-      const inner = selection.node
-      const column =
-        ReferenceNode.is(inner) && ColumnNode.is(inner.column)
-          ? inner.column.column.name
-          : undefined
-      ;(aliases ??= new Map()).set(selection.alias.name, column)
+      if (AliasNode.is(selection) && IdentifierNode.is(selection.alias)) {
+        keys?.add(selection.alias.name)
+        // A derived table's or CTE's output name isn't the schema column of that name.
+        const column = unknownSources ? undefined : referencedColumn(selection.node)
+        ;(aliases ??= new Map()).set(selection.alias.name, column)
+      } else if (ReferenceNode.is(selection) && ColumnNode.is(selection.column)) {
+        keys?.add(selection.column.column.name)
+        aliases?.delete(selection.column.column.name)
+      } else if (SelectAllNode.is(selection) || ReferenceNode.is(selection)) {
+        keys = undefined
+        // ponytail: `*` / `t.*` resets every schema column name, whichever table it reads.
+        for (const name of aliases?.keys() ?? []) if (this.decoders.has(name)) aliases!.delete(name)
+      }
     }
-    return { aliases, skipBooleans: unknownSources && this.booleans.size > 0 }
+    return { aliases, keys, skipBooleans: unknownSources && this.booleans.size > 0 }
+  }
+
+  /**
+   * Clones of one builder share its `queryId`, and their results can't be told apart. Run with
+   * different meanings for a key, that key keeps the driver's value from then on.
+   */
+  // ponytail: sticky per builder — a clone run after a clashing one stays undecoded for the
+  // clashing key. Needs an id per execution, which Kysely doesn't give plugins.
+  private recordOutputs(queryId: object, next: QueryOutputs): void {
+    const prev = this.outputs.get(queryId)
+    if (prev) {
+      const shared = (key: string) => (prev.keys?.has(key) ?? true) && (next.keys?.has(key) ?? true)
+      for (const key of prev.ambiguous ?? []) (next.ambiguous ??= new Set()).add(key)
+      const aliased = new Set([...(prev.aliases?.keys() ?? []), ...(next.aliases?.keys() ?? [])])
+      for (const key of aliased) {
+        if (shared(key) && this.resolve(key, prev) !== this.resolve(key, next)) {
+          ;(next.ambiguous ??= new Set()).add(key)
+        }
+      }
+      // A clone still in flight reads this entry: keep its aliases for keys this one doesn't select.
+      for (const [key, column] of prev.aliases ?? []) {
+        if (next.keys && !next.keys.has(key)) (next.aliases ??= new Map()).set(key, column)
+      }
+      next.skipBooleans ||= prev.skipBooleans
+    }
+    this.outputs.set(queryId, next)
+  }
+
+  private resolve(key: string, outputs?: QueryOutputs) {
+    const column = outputs?.aliases?.has(key) ? outputs.aliases.get(key) : key
+    const decoder = column === undefined ? undefined : this.decoders.get(column)
+    return decoder === fromSqliteBoolean && outputs?.skipBooleans ? undefined : decoder
   }
 
   private isSchemaTable(source: OperationNode): boolean {
@@ -306,9 +364,7 @@ export class CodecPlugin implements KyselyPlugin {
   }
 
   private topLevelDecoder(key: string, outputs?: QueryOutputs) {
-    const column = outputs?.aliases?.has(key) ? outputs.aliases.get(key) : key
-    const decoder = column === undefined ? undefined : this.decoders.get(column)
-    return decoder === fromSqliteBoolean && outputs?.skipBooleans ? undefined : decoder
+    return outputs?.ambiguous?.has(key) ? undefined : this.resolve(key, outputs)
   }
 
   /**
