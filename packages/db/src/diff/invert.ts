@@ -1,5 +1,6 @@
 import { snapshotTableName } from '../snapshot/name'
 import type { Change, ChangeSet, CreateSchema } from './types'
+import type { TableSnapshot } from '../snapshot/types'
 
 /**
  * Reverse a forward ChangeSet so emitting it produces the SQL that undoes
@@ -28,7 +29,7 @@ export function invertChanges(forward: ChangeSet): ChangeSet {
     if (change.kind === 'createRole' || change.kind === 'alterRole') continue
     reversed.push(invert(change))
   }
-  const ordered = reversed.toReversed()
+  const { ordered, cyclic } = childrenFirst(reversed.toReversed(), forward)
 
   // Prune redundant teardown: when the inverted set drops a table
   // outright, its dropForeignKey / dropIndex entries are no-ops — the
@@ -64,11 +65,64 @@ export function invertChanges(forward: ChangeSet): ChangeSet {
       c.kind === 'dropPolicy' ||
       c.kind === 'setRowLevelSecurity'
     ) {
+      if (c.kind === 'dropForeignKey' && cyclic.has(c.table) && cyclic.has(c.fk.refTable)) {
+        return true // no drop order works for a cycle: its keys go first
+      }
       return !droppedTables.has(c.table)
     }
     return true
   })
   return [...kept, ...recreatedKeys]
+}
+
+/**
+ * Put the `dropTable` changes child before parent (#1209): Postgres and MySQL
+ * won't drop a table another one still references. Creates run in name order,
+ * so reversing them alone drops a parent first whenever it sorts after its
+ * child. Tables left in a reference cycle keep their order and are returned in
+ * `cyclic`, so the caller keeps the foreign-key drops that break the cycle.
+ */
+function childrenFirst(
+  ordered: Change[],
+  forward: ChangeSet,
+): { ordered: Change[]; cyclic: Set<string> } {
+  const refs = new Map<string, Set<string>>()
+  const ref = (table: string, target: string) => {
+    if (table !== target) refs.set(table, (refs.get(table) ?? new Set()).add(target))
+  }
+  for (const c of forward) {
+    if (c.kind === 'createTable') {
+      for (const fk of c.table.foreignKeys) ref(snapshotTableName(c.table), fk.refTable)
+    } else if (c.kind === 'addForeignKey') ref(c.table, c.fk.refTable)
+  }
+  const drops = ordered.filter((c) => c.kind === 'dropTable')
+  const name = (c: Change) => snapshotTableName((c as { table: TableSnapshot }).table)
+  const byName = new Map(drops.map((c) => [name(c), c]))
+  // Kahn: a table can go once no remaining dropped table references it.
+  const referencedBy = new Map<string, number>()
+  for (const [t] of byName) {
+    for (const target of refs.get(t) ?? []) {
+      if (byName.has(target)) referencedBy.set(target, (referencedBy.get(target) ?? 0) + 1)
+    }
+  }
+  const ready = [...byName.keys()].filter((t) => !referencedBy.get(t))
+  const sorted: Change[] = []
+  for (let i = 0; i < ready.length; i++) {
+    const t = ready[i]!
+    sorted.push(byName.get(t)!)
+    byName.delete(t)
+    for (const target of refs.get(t) ?? []) {
+      if (!byName.has(target)) continue
+      const n = referencedBy.get(target)! - 1
+      referencedBy.set(target, n)
+      if (n === 0) ready.push(target)
+    }
+  }
+  // What's left sits in or behind a reference cycle: keep its order.
+  const cyclic = new Set(byName.keys())
+  sorted.push(...byName.values())
+  let next = 0
+  return { ordered: ordered.map((c) => (c.kind === 'dropTable' ? sorted[next++]! : c)), cyclic }
 }
 
 // `CreateSchema` is filtered out above rather than inverted, so excluding it

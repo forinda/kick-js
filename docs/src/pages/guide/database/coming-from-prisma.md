@@ -110,7 +110,7 @@ Every column type is on [Tables & Columns](./schema.md).
 | Prisma                                 | kick/db                                                                          |
 | -------------------------------------- | -------------------------------------------------------------------------------- |
 | `prisma migrate dev --name add_posts`  | `kick db generate add_posts` — writes the SQL; nothing runs yet                  |
-| (edit `migration.sql` before applying) | read `up.sql`, then `kick db migrate review <id>` — required outside development |
+| (edit `migration.sql` before applying) | read `up.sql`, then `kick db migrate review <id>` — required                     |
 | `prisma migrate deploy`                | `kick db migrate latest`                                                         |
 | `prisma migrate status`                | `kick db migrate status`                                                         |
 | no down migrations                     | every migration has a `down.sql`; `kick db migrate down` / `rollback` reverse it |
@@ -121,7 +121,7 @@ Every column type is on [Tables & Columns](./schema.md).
 | `prisma generate`                      | nothing to run — types are inferred from `schema.ts` on save                     |
 | `_prisma_migrations`                   | `kick_migrations` + `kick_migrations_lock`                                       |
 
-Two things Prisma doesn't do: the runner refuses a migration nobody marked reviewed (outside `NODE_ENV=development`), and before applying it checks the live database still matches the last snapshot — a hand-made change is reported as drift. [Migrations](./migrations.md) covers both.
+Two things Prisma doesn't do: the runner refuses a migration nobody marked reviewed, in development too unless you opt in with [`allowUnreviewedInDev`](./migrations.md#the-review-gate), and before applying it checks the live database still matches the last snapshot — a hand-made change is reported as drift. [Migrations](./migrations.md) covers both.
 
 ## Queries
 

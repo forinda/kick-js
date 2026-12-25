@@ -17,7 +17,7 @@ import { readLatestSnapshotEntry } from './generate'
 export interface CheckResult {
   /** Changes in the schema that no migration covers yet — run `kick db generate`. */
   unmigratedChanges: number
-  /** Migrations not marked reviewed — the runner refuses them outside development. */
+  /** Migrations not marked reviewed — the runner refuses them (unless `allowUnreviewedInDev` in development). */
   unreviewed: string[]
   /** Reviewed migrations whose files changed after review — the runner refuses them. */
   modified: string[]

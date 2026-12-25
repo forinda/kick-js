@@ -29,6 +29,7 @@ const DB_KEYS = new Set([
   'adapter',
   'driftCheck',
   'driftIgnore',
+  'allowUnreviewedInDev',
   'casing',
   'migrationsTable',
   'tenants',

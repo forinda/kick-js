@@ -35,8 +35,10 @@ export interface KickDbAdapterConfig {
   driftIgnore?: DriftIgnore
   /** Seconds before a lock nobody refreshes is taken over. Default 600; `0` never. */
   lockStaleAfter?: number
-  /** Default true outside dev. */
+  /** Default true. */
   requireReviewed?: boolean
+  /** Let unreviewed migrations apply on boot while `NODE_ENV === 'development'`. Default off. */
+  allowUnreviewedInDev?: boolean
   /** Optional DI token to register the migrationAdapter under, for adopters who need direct access. */
   token?: InjectionToken<MigrationAdapter>
   /**
@@ -97,6 +99,7 @@ export const kickDbAdapter = defineAdapter<KickDbAdapterConfig>({
             adapter: config.migrationAdapter,
             migrationsDir: config.migrationsDir,
             requireReviewed: config.requireReviewed,
+            allowUnreviewedInDev: config.allowUnreviewedInDev,
             driftCheck: config.driftCheck,
             driftIgnore: config.driftIgnore,
             lockStaleAfter: config.lockStaleAfter,

@@ -54,3 +54,54 @@ describe('invertChanges — redundant teardown pruning', () => {
     expect(down.map((c) => c.kind)).toEqual(['dropForeignKey', 'dropTable'])
   })
 })
+
+describe('invertChanges — drop order (#1209)', () => {
+  const fk = (name: string, refTable: string): ForeignKeySnapshot => ({
+    name,
+    columns: [`${refTable}_id`],
+    refTable,
+    refColumns: ['id'],
+    onDelete: 'no_action',
+    onUpdate: 'no_action',
+  })
+  const drops = (forward: ChangeSet) =>
+    invertChanges(forward).flatMap((c) =>
+      c.kind === 'dropTable'
+        ? [c.table.name]
+        : c.kind === 'dropForeignKey'
+          ? [`fk:${c.fk.name}`]
+          : [],
+    )
+
+  it('drops a child before a parent that sorts after it', () => {
+    const forward: ChangeSet = [
+      { kind: 'createTable', table: tableSnap('child') },
+      { kind: 'createTable', table: tableSnap('parent') },
+      { kind: 'addForeignKey', table: 'child', fk: fk('child_parent_fk', 'parent') },
+    ]
+    expect(drops(forward)).toEqual(['child', 'parent'])
+  })
+
+  it('reads references from the created table too', () => {
+    const child = { ...tableSnap('child'), foreignKeys: [fk('child_parent_fk', 'parent')] }
+    const forward: ChangeSet = [
+      { kind: 'createTable', table: child },
+      { kind: 'createTable', table: tableSnap('parent') },
+    ]
+    expect(drops(forward)).toEqual(['child', 'parent'])
+  })
+
+  it('keeps the foreign key drops of tables that reference each other', () => {
+    const forward: ChangeSet = [
+      { kind: 'createTable', table: tableSnap('a') },
+      { kind: 'createTable', table: tableSnap('b') },
+      { kind: 'addForeignKey', table: 'a', fk: fk('a_b_fk', 'b') },
+      { kind: 'addForeignKey', table: 'b', fk: fk('b_a_fk', 'a') },
+    ]
+    const out = drops(forward)
+    expect(out.filter((x) => x.startsWith('fk:')).toSorted()).toEqual(['fk:a_b_fk', 'fk:b_a_fk'])
+    // Both tables still drop, and both keys go before either table.
+    expect(out.filter((x) => !x.startsWith('fk:')).toSorted()).toEqual(['a', 'b'])
+    expect(out.slice(0, 2).every((x) => x.startsWith('fk:'))).toBe(true)
+  })
+})

@@ -110,7 +110,7 @@ Applied batch 3: 20261002_180055_add_posts
 
 Where that runs depends on your platform — a step in your deploy script or pipeline, a release phase, a one-off job before the rollout. It needs the project's `kick.config.ts` and dev dependencies (`kick` is the `@forinda/kickjs-cli` dev dependency), so run it from your CI job or a release image that has them, not from the slim production image.
 
-Set `NODE_ENV=production` explicitly: `kick db` reads `.env`, and if one on the deploy machine says `development`, the review gate is off. With it set, the runner:
+Set `NODE_ENV=production` explicitly: `kick db` reads `.env`, and if one on the deploy machine says `development` while the db config sets `allowUnreviewedInDev: true`, the review gate is off. `NODE_ENV=development` alone no longer skips it. With it set, the runner:
 
 1. takes the migration lock;
 2. refuses any pending migration that isn't reviewed, or whose files changed since it was reviewed;
@@ -163,7 +163,7 @@ kickDbAdapter({
 })
 ```
 
-`migrateLatest()`, `migrateStatus()` and the rest take it the same way. Bundled migrations go through the same checks as a folder: an unreviewed one is refused outside development, and a reviewed one whose text changed fails its hash. An array mixes bundled files and folders as one history. The `kick db` commands still read the folder; the bundle is for the deployed app.
+`migrateLatest()`, `migrateStatus()` and the rest take it the same way. Bundled migrations go through the same checks as a folder: an unreviewed one is refused, and a reviewed one whose text changed fails its hash. An array mixes bundled files and folders as one history. The `kick db` commands still read the folder; the bundle is for the deployed app.
 
 ### Several instances
 

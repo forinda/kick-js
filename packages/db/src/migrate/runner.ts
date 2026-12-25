@@ -27,8 +27,13 @@ export interface RunnerOptions {
    * (`migrationFiles()`) work in place of a folder.
    */
   migrationsDir: MigrationsLocation
-  /** When true, refuse to apply migrations whose meta.json.reviewed is false. Defaults to true outside dev. */
+  /** When true, refuse to apply migrations whose meta.json.reviewed is false. Default true. */
   requireReviewed?: boolean
+  /**
+   * Let unreviewed migrations apply while `NODE_ENV === 'development'`. Off by
+   * default: review is required everywhere unless the config opts in.
+   */
+  allowUnreviewedInDev?: boolean
   /** Owner string written into the lock table for diagnostics. */
   owner?: string
   /**
@@ -240,7 +245,7 @@ async function withLock<T>(opts: RunnerOptions, fn: () => Promise<T>): Promise<T
  * Verify pending entries. A reviewed migration must still match the hash
  * `review` recorded — an edit after review is refused (MigrationHashError).
  * An unreviewed one is refused when `requireReviewed` (UnreviewedMigrationError);
- * otherwise — development — it applies as it stands, edits included, and is
+ * otherwise (`allowUnreviewedInDev` in development) it applies as it stands, edits included, and is
  * recorded with its current hash.
  */
 async function verifyPending(pending: PreparedEntry[], requireReviewed: boolean): Promise<void> {
@@ -296,12 +301,19 @@ async function applyEntry(entry: PreparedEntry, batch: number, opts: RunnerOptio
   await adapter.recordApplied(record)
 }
 
+/** Review is required unless turned off, or skipped in development with `allowUnreviewedInDev`. */
+function reviewRequired(opts: RunnerOptions): boolean {
+  return (
+    opts.requireReviewed ?? !(opts.allowUnreviewedInDev && process.env.NODE_ENV === 'development')
+  )
+}
+
 async function runForward(opts: RunnerOptions, pending: PreparedEntry[]): Promise<AppliedSummary> {
   if (pending.length === 0) {
     return { applied: [], batch: null }
   }
 
-  const requireReviewed = opts.requireReviewed ?? process.env.NODE_ENV !== 'development'
+  const requireReviewed = reviewRequired(opts)
   await verifyPending(pending, requireReviewed)
 
   const applied = await opts.adapter.listApplied()
@@ -424,7 +436,7 @@ async function applyReverse(id: string, opts: RunnerOptions): Promise<void> {
   const folder = await folderOf(id, opts)
   const downSql = await readRequired(folder, id, 'down.sql')
   const meta = await readMeta(folder, id)
-  const requireReviewed = opts.requireReviewed ?? process.env.NODE_ENV !== 'development'
+  const requireReviewed = reviewRequired(opts)
   if (requireReviewed && meta.reviewed !== true) {
     throw new UnreviewedMigrationError(id)
   }

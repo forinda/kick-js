@@ -96,6 +96,8 @@ export interface KickDbConfigInput {
   driftCheck?: DriftBehavior
   /** Tables and indexes drift leaves out, like runtime-created ones: `{ indexes: /^ix_e_/ }`. */
   driftIgnore?: DriftIgnore
+  /** Let unreviewed migrations apply while `NODE_ENV === 'development'`. Default off: review is always required. */
+  allowUnreviewedInDev?: boolean
   /** `'snake_case'`: snake_case tables and columns under camelCase keys. Match the client's `casing`. */
   casing?: 'snake_case'
   /** The table migrations are recorded in. Default `kick_migrations`. */
@@ -151,6 +153,7 @@ export function resolveKickDbConfig(
     adapter: db.adapter,
     driftCheck: db.driftCheck,
     driftIgnore: db.driftIgnore,
+    allowUnreviewedInDev: db.allowUnreviewedInDev,
     casing: db.casing,
     migrationsTable: db.migrationsTable,
     migrationsDirs: db.migrationsDirs,
@@ -487,6 +490,7 @@ export function registerDbCommands(parent: Command, fallback: DbConfigResolver):
           migrationsDir: runDirs(config),
           driftCheck: config.driftCheck,
           driftIgnore: config.driftIgnore,
+          allowUnreviewedInDev: config.allowUnreviewedInDev,
           confirmEnumDrop: opts.confirmEnumDrop,
           onTenant: (t) =>
             console.log(
@@ -506,6 +510,7 @@ export function registerDbCommands(parent: Command, fallback: DbConfigResolver):
           migrationsDir: runDirs(config),
           driftCheck: config.driftCheck,
           driftIgnore: config.driftIgnore,
+          allowUnreviewedInDev: config.allowUnreviewedInDev,
           confirmEnumDrop: opts.confirmEnumDrop,
         })
         console.log(
@@ -539,6 +544,7 @@ export function registerDbCommands(parent: Command, fallback: DbConfigResolver):
           migrationsDir: runDirs(config),
           driftCheck: config.driftCheck,
           driftIgnore: config.driftIgnore,
+          allowUnreviewedInDev: config.allowUnreviewedInDev,
           confirmEnumDrop: opts.confirmEnumDrop,
           to: opts.to,
         })
@@ -568,6 +574,7 @@ export function registerDbCommands(parent: Command, fallback: DbConfigResolver):
           migrationsDir: runDirs(config),
           driftCheck: config.driftCheck,
           driftIgnore: config.driftIgnore,
+          allowUnreviewedInDev: config.allowUnreviewedInDev,
           to: opts.to,
         })
         console.log(
@@ -593,6 +600,7 @@ export function registerDbCommands(parent: Command, fallback: DbConfigResolver):
           migrationsDir: runDirs(config),
           driftCheck: config.driftCheck,
           driftIgnore: config.driftIgnore,
+          allowUnreviewedInDev: config.allowUnreviewedInDev,
           all: opts.all,
         })
         console.log(

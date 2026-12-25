@@ -29,7 +29,7 @@ The same changes, inverted, become `down.sql`. A migration folder holds `up.sql`
 
 ## Review and apply
 
-Generated SQL is a draft until someone reads it. `meta.json` starts `reviewed: false`, and outside development the runner refuses unreviewed migrations — `kick db migrate review <id>` marks one read. Before applying, the runner:
+Generated SQL is a draft until someone reads it. `meta.json` starts `reviewed: false`, and the runner refuses unreviewed migrations — `kick db migrate review <id>` marks one read. Before applying, the runner:
 
 1. takes a lock, so two deploys can't migrate at once;
 2. checks every migration's hash against the journal, so an edited migration is caught;

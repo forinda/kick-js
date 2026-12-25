@@ -52,6 +52,11 @@ export interface SqliteEmitContext {
 export function emitSqlite(changes: ChangeSet, ctx: SqliteEmitContext = {}): string {
   const createdTables = new Set<string>()
   for (const c of changes) if (c.kind === 'createTable') createdTables.add(c.table.name)
+  // A table this set drops is never rebuilt either. A down migration keeps the
+  // key drops of tables in a reference cycle; SQLite can't drop a key, so the
+  // DROP TABLEs run with foreign-key checks deferred to commit (below).
+  const droppedTables = new Set<string>()
+  for (const c of changes) if (c.kind === 'dropTable') droppedTables.add(c.table.name)
 
   // Tables that need a rebuild (an ALTER SQLite can't express). A table
   // created in this same change set is never rebuilt — its FKs inline into
@@ -65,7 +70,7 @@ export function emitSqlite(changes: ChangeSet, ctx: SqliteEmitContext = {}): str
   const rebuildTables = new Set<string>()
   for (const c of changes) {
     const t = perTableName(c)
-    if (!t || createdTables.has(t)) continue
+    if (!t || createdTables.has(t) || droppedTables.has(t)) continue
     if (
       // SQLite can't ADD COLUMN a stored generated column.
       (c.kind === 'addColumn' && c.column.generated?.stored) ||
@@ -81,6 +86,12 @@ export function emitSqlite(changes: ChangeSet, ctx: SqliteEmitContext = {}): str
   }
 
   const out: string[] = []
+  // Dropping populated tables that reference each other fails one at a time
+  // with foreign_keys on. Deferred, the check runs at commit, when both are
+  // gone. Needs the migration's transaction (the default).
+  if (changes.some((c) => c.kind === 'dropForeignKey' && droppedTables.has(c.table))) {
+    out.push('PRAGMA defer_foreign_keys = ON;')
+  }
 
   // 1. Emit every change that isn't subsumed by a rebuild. Views are created
   //    last, after the rebuilds of the tables they select from.

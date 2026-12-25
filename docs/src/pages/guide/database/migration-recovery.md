@@ -133,10 +133,10 @@ The runner checks only pending migrations, so an edit to an applied one goes unn
 ## Unreviewed migration
 
 ```text
-Migration 20261002_175758_init is unreviewed (meta.json reviewed: false) — run `kick db migrate review 20261002_175758_init` before applying outside dev
+Migration 20261002_175758_init is unreviewed (meta.json reviewed: false) — run `kick db migrate review 20261002_175758_init` before applying
 ```
 
-Outside `NODE_ENV=development` the runner applies only migrations someone marked reviewed. Read `up.sql` and `down.sql`, then:
+The runner applies only migrations someone marked reviewed. Read `up.sql` and `down.sql`, then:
 
 ::: code-group pm
 ```sh [pnpm]
@@ -156,7 +156,7 @@ bunx kick db migrate review 20261002_175758_init
 ```
 :::
 
-`review` marks it reviewed in `meta.json` and records the hash of the files as you read them in `_journal.json`; commit both with the migration. In development unreviewed migrations apply as they stand, so you can iterate on one. `kick db` reads your `.env`, so locally — where the scaffold sets `NODE_ENV=development` — that's the default; a CI runner or server without that `.env` enforces the gate.
+`review` marks it reviewed in `meta.json` and records the hash of the files as you read them in `_journal.json`; commit both with the migration. To iterate on an unreviewed migration locally, set `allowUnreviewedInDev: true` in the db config to let them apply while `NODE_ENV=development`; they then apply as they stand. It is off by default, so a `.env` that says `development` doesn't skip review against another database.
 
 ## Drift
 
