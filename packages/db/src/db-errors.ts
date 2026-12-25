@@ -176,6 +176,7 @@ function fromPostgres(e: Raw, err: unknown): unknown {
     case '23505':
       return new UniqueViolationError(info, err)
     case '23503':
+    case '23001': // restrict_violation: PostgreSQL 18 reports it for ON DELETE RESTRICT keys
       return new ForeignKeyViolationError(info, err)
     case '23514':
       return new CheckViolationError(info, err)

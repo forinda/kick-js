@@ -45,6 +45,7 @@ describe('translateDbError — postgres', () => {
 
   it.each([
     ['23503', ForeignKeyViolationError],
+    ['23001', ForeignKeyViolationError],
     ['23514', CheckViolationError],
     ['23502', NotNullViolationError],
     ['40001', SerializationFailureError],
