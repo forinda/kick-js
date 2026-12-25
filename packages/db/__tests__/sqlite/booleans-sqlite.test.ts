@@ -81,4 +81,13 @@ describe('booleans on SQLite', () => {
       { published: false, pinned: false },
     ])
   })
+
+  it('a UNION run from a builder leaves its later clones decoding booleans (review)', async () => {
+    const db = make()
+    await db.insertInto('posts').values({ title: 'a', published: true }).execute()
+    const base = db.selectFrom('posts')
+    await base.select('id').unionAll(db.selectFrom('posts').select('id')).execute()
+    const [row] = await base.select('published').execute()
+    expect(row!.published).toBe(true)
+  })
 })

@@ -32,6 +32,7 @@ import {
   BinaryOperationNode,
   ColumnNode,
   ColumnUpdateNode,
+  DeleteQueryNode,
   IdentifierNode,
   OperationNodeTransformer,
   ReferenceNode,
@@ -61,20 +62,21 @@ import { unwrapTable, type TableDecl } from '../dsl/table'
 /** Map of column name → encoder/decoder. Built once at createDbClient time. */
 export type CodecMap = Map<string, (value: unknown) => unknown>
 
-/** What a query's result keys stand for. */
+type Decoder = (value: unknown) => unknown
+
+/** A key clones of one builder read differently: it keeps the driver's value. */
+const CLASH = Symbol('clash')
+
+/** What a builder's result keys decode with, merged over the clones that share its `queryId`. */
 interface QueryOutputs {
-  /** Aliased selections: alias → the column it selects, or undefined for any other expression. */
-  aliases?: Map<string, string | undefined>
-  /** The sources can't all be schema tables, so a boolean name may not be the boolean column. */
+  /** Keys a selection names: their decoder, none, or {@link CLASH}. */
+  keys: Map<string, Decoder | undefined | typeof CLASH>
+  /** Any other key (`*` of an unknown source, raw SQL) is read by name; booleans only if false. */
   skipBooleans: boolean
-  /** The query's result keys; undefined when unknown (`*`, raw SQL). */
-  keys?: ReadonlySet<string>
-  /** Keys that clones sharing this query's id read differently (see `recordOutputs`). */
-  ambiguous?: Set<string>
 }
 
 /** The column a selection reads: a reference, or `sql.ref()`'s raw wrapper around one. */
-function referencedColumn(node: OperationNode): string | undefined {
+function referencedColumn(node: OperationNode): { table?: string; column: string } | undefined {
   if (
     RawNode.is(node) &&
     node.parameters.length === 1 &&
@@ -82,7 +84,8 @@ function referencedColumn(node: OperationNode): string | undefined {
   ) {
     node = node.parameters[0]
   }
-  return ReferenceNode.is(node) && ColumnNode.is(node.column) ? node.column.column.name : undefined
+  if (!ReferenceNode.is(node) || !ColumnNode.is(node.column)) return undefined
+  return { table: node.table?.table.identifier.name, column: node.column.column.name }
 }
 
 /**
@@ -111,8 +114,8 @@ export class CodecPlugin implements KyselyPlugin {
     private comparisonEncoders: CodecMap = new Map(),
     /** Decoders for nested rows only — dates the driver parses at the top level. */
     private nestedDecoders: CodecMap = new Map(),
-    /** The schema's table names: the sources a boolean column can come from. */
-    private tables: ReadonlySet<string> = new Set(),
+    /** The schema's tables and their column names: the sources a column can come from. */
+    private tables: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
   ) {
     this.booleans = new Set(
       [...decoders].filter(([, fn]) => fn === fromSqliteBoolean).map(([n]) => n),
@@ -145,86 +148,107 @@ export class CodecPlugin implements KyselyPlugin {
   }
 
   /**
-   * Decoders are keyed by column name, so an aliased selection is read by what it selects:
-   * `issued_on as day` decodes as `issued_on`, and `count(*) as total` isn't decoded at all.
-   * A boolean is decoded only where it can only be that column: every source is a schema
-   * table — `active` from a CTE, derived table, UNION or raw SQL keeps its stored value.
+   * Decoders are keyed by column name, so a selection is read by what it selects, in order (a
+   * driver keeps the last of two same-named columns): `issued_on as day` decodes as `issued_on`,
+   * `count(*) as total` not at all. A column is only taken for the schema's where it can only be
+   * that: every source is a schema table, or the reference names one. `total` from a CTE, derived
+   * table, UNION or raw SQL isn't the schema's `total`; unaliased, only booleans are held back.
    */
   private queryOutputs(node: RootOperationNode): QueryOutputs {
     let selections: SelectQueryNode['selections']
+    let sources: OperationNode[] = []
     let unknownSources = false
+    const ctes = new Set<string>()
     if (SelectQueryNode.is(node)) {
-      const sources = [...(node.from?.froms ?? []), ...(node.joins ?? []).map((j) => j.table)]
-      unknownSources =
-        !!node.with || !!node.setOperations?.length || !sources.every((s) => this.isSchemaTable(s))
+      for (const cte of node.with?.expressions ?? []) ctes.add(cte.name.table.table.identifier.name)
+      sources = [...(node.from?.froms ?? []), ...(node.joins ?? []).map((j) => j.table)]
       selections = node.selections
-    } else if (
-      InsertQueryNode.is(node) ||
-      UpdateQueryNode.is(node) ||
-      node.kind === 'DeleteQueryNode'
-    ) {
-      selections = (node as { returning?: { selections?: SelectQueryNode['selections'] } })
-        .returning?.selections
+    } else if (InsertQueryNode.is(node)) {
+      sources = node.into ? [node.into] : []
+      selections = node.returning?.selections
+    } else if (UpdateQueryNode.is(node)) {
+      sources = [...(node.table ? [node.table] : []), ...(node.from?.froms ?? [])]
+      selections = node.returning?.selections
+    } else if (DeleteQueryNode.is(node)) {
+      sources = [...node.from.froms, ...(node.using?.tables ?? [])]
+      selections = node.returning?.selections
     } else {
       // Raw SQL and anything else: nothing says where a column came from.
       unknownSources = true
     }
-    // In selection order: a driver keeps the last of two same-named columns.
-    let aliases: Map<string, string | undefined> | undefined
-    let keys: Set<string> | undefined = selections && new Set()
+    // Qualifier (alias, else table name) → schema table, for the sources that are one.
+    const schemaSources = new Map<string, string>()
+    for (const source of sources) {
+      const table = AliasNode.is(source) ? source.node : source
+      if (!TableNode.is(table)) continue
+      const name = table.table.identifier.name
+      if (!this.tables.has(name) || ctes.has(name)) continue
+      const qualifier =
+        AliasNode.is(source) && IdentifierNode.is(source.alias) ? source.alias.name : name
+      schemaSources.set(qualifier, name)
+    }
+    if (SelectQueryNode.is(node)) {
+      unknownSources =
+        !!node.with || !!node.setOperations?.length || schemaSources.size !== sources.length
+    }
+    const certain = (table?: string) =>
+      !unknownSources || (table !== undefined && schemaSources.has(table))
+    const byName = (column: string, sure: boolean) => {
+      const decoder = this.decoders.get(column)
+      return decoder === fromSqliteBoolean && !sure ? undefined : decoder
+    }
+
+    const keys: QueryOutputs['keys'] = new Map()
     for (const { selection } of selections ?? []) {
       if (AliasNode.is(selection) && IdentifierNode.is(selection.alias)) {
-        keys?.add(selection.alias.name)
-        // A derived table's or CTE's output name isn't the schema column of that name.
-        const column = unknownSources ? undefined : referencedColumn(selection.node)
-        ;(aliases ??= new Map()).set(selection.alias.name, column)
-      } else if (ReferenceNode.is(selection) && ColumnNode.is(selection.column)) {
-        keys?.add(selection.column.column.name)
-        aliases?.delete(selection.column.column.name)
-      } else if (SelectAllNode.is(selection) || ReferenceNode.is(selection)) {
-        keys = undefined
-        // ponytail: `*` / `t.*` resets every schema column name, whichever table it reads.
-        for (const name of aliases?.keys() ?? []) if (this.decoders.has(name)) aliases!.delete(name)
+        const ref = referencedColumn(selection.node)
+        const sure = ref !== undefined && certain(ref.table)
+        keys.set(selection.alias.name, sure ? byName(ref.column, true) : undefined)
+        continue
+      }
+      const ref = referencedColumn(selection)
+      if (ref) {
+        keys.set(ref.column, byName(ref.column, certain(ref.table)))
+        continue
+      }
+      const all = SelectAllNode.is(selection)
+      const star =
+        ReferenceNode.is(selection) && SelectAllNode.is(selection.column)
+          ? selection.table?.table.identifier.name
+          : undefined
+      if (!all && star === undefined) continue
+      // The columns `*` / `t.*` brings, where its sources are schema tables.
+      const tables = all
+        ? unknownSources || schemaSources.size !== sources.length
+          ? undefined
+          : [...schemaSources.values()]
+        : schemaSources.has(star!)
+          ? [schemaSources.get(star!)!]
+          : undefined
+      if (!tables) {
+        // ponytail: unknown columns may replace any earlier key, so those keep the driver's value.
+        for (const key of keys.keys()) keys.set(key, undefined)
+        continue
+      }
+      for (const table of tables) {
+        for (const column of this.tables.get(table) ?? []) keys.set(column, byName(column, true))
       }
     }
-    return { aliases, keys, skipBooleans: unknownSources && this.booleans.size > 0 }
+    return { keys, skipBooleans: unknownSources && this.booleans.size > 0 }
   }
 
   /**
-   * Clones of one builder share its `queryId`, and their results can't be told apart. Run with
-   * different meanings for a key, that key keeps the driver's value from then on.
+   * Clones of one builder share its `queryId`, and their results can't be told apart: keys they
+   * read differently keep the driver's value; the others keep each clone's decoder.
    */
-  // ponytail: sticky per builder — a clone run after a clashing one stays undecoded for the
-  // clashing key. Needs an id per execution, which Kysely doesn't give plugins.
+  // ponytail: sticky per builder — a clone run later is undecoded for a key that clashed. A fix
+  // needs an id per execution, which Kysely doesn't give plugins.
   private recordOutputs(queryId: object, next: QueryOutputs): void {
-    const prev = this.outputs.get(queryId)
-    if (prev) {
-      const shared = (key: string) => (prev.keys?.has(key) ?? true) && (next.keys?.has(key) ?? true)
-      for (const key of prev.ambiguous ?? []) (next.ambiguous ??= new Set()).add(key)
-      const aliased = new Set([...(prev.aliases?.keys() ?? []), ...(next.aliases?.keys() ?? [])])
-      for (const key of aliased) {
-        if (shared(key) && this.resolve(key, prev) !== this.resolve(key, next)) {
-          ;(next.ambiguous ??= new Set()).add(key)
-        }
-      }
-      // A clone still in flight reads this entry: keep its aliases for keys this one doesn't select.
-      for (const [key, column] of prev.aliases ?? []) {
-        if (next.keys && !next.keys.has(key)) (next.aliases ??= new Map()).set(key, column)
-      }
-      next.skipBooleans ||= prev.skipBooleans
+    for (const [key, decoder] of this.outputs.get(queryId)?.keys ?? []) {
+      if (!next.keys.has(key)) next.keys.set(key, decoder)
+      else if (next.keys.get(key) !== decoder) next.keys.set(key, CLASH)
     }
     this.outputs.set(queryId, next)
-  }
-
-  private resolve(key: string, outputs?: QueryOutputs) {
-    const column = outputs?.aliases?.has(key) ? outputs.aliases.get(key) : key
-    const decoder = column === undefined ? undefined : this.decoders.get(column)
-    return decoder === fromSqliteBoolean && outputs?.skipBooleans ? undefined : decoder
-  }
-
-  private isSchemaTable(source: OperationNode): boolean {
-    const table = AliasNode.is(source) ? source.node : source
-    return TableNode.is(table) && this.tables.has(table.table.identifier.name)
   }
 
   // ---------------------------- query side ----------------------------
@@ -363,8 +387,13 @@ export class CodecPlugin implements KyselyPlugin {
     return (mutated ? out : row) as UnknownRow
   }
 
-  private topLevelDecoder(key: string, outputs?: QueryOutputs) {
-    return outputs?.ambiguous?.has(key) ? undefined : this.resolve(key, outputs)
+  private topLevelDecoder(key: string, outputs?: QueryOutputs): Decoder | undefined {
+    if (outputs?.keys.has(key)) {
+      const decoder = outputs.keys.get(key)
+      return decoder === CLASH ? undefined : decoder
+    }
+    const decoder = this.decoders.get(key)
+    return decoder === fromSqliteBoolean && outputs?.skipBooleans ? undefined : decoder
   }
 
   /**
@@ -441,15 +470,15 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   )
 }
 
-/** Every table name in a schema record. */
-export function collectTableNames(schema: unknown): Set<string> {
-  const names = new Set<string>()
-  if (!schema || typeof schema !== 'object') return names
+/** Every table in a schema record, with its column names. */
+export function collectTableNames(schema: unknown): Map<string, Set<string>> {
+  const tables = new Map<string, Set<string>>()
+  if (!schema || typeof schema !== 'object') return tables
   for (const exported of Object.values(schema as Record<string, unknown>)) {
     const value = unwrapTable(exported)
-    if (value && isTableDecl(value)) names.add(value.__name)
+    if (value && isTableDecl(value)) tables.set(value.__name, new Set(Object.keys(value.__columns)))
   }
-  return names
+  return tables
 }
 
 /** Every relation name declared with `relations()` in a schema record. */
