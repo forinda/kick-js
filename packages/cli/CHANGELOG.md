@@ -1,5 +1,12 @@
 # @forinda/kickjs-cli
 
+## 8.19.7
+
+### Patch Changes
+
+- Updated dependencies [[`8a26095`](https://github.com/forinda/kick-js/commit/8a26095f1accbedac9870ab57a67fd9bdcaa4965), [`bcdf317`](https://github.com/forinda/kick-js/commit/bcdf317632bb750fba76cddd14845a14407cb6f1)]:
+  - @forinda/kickjs-db@9.0.3
+
 ## 8.19.6
 
 ### Patch Changes
