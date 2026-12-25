@@ -33,7 +33,8 @@ describe('listKick', () => {
       join(dir, 'components/b.kick'),
     ])
     vi.doUnmock('node:fs/promises')
-  })
+    // The first cold import of the server (after resetModules) can pass 5s on a busy CI runner.
+  }, 30_000)
 })
 
 describe('watchPatterns', () => {
