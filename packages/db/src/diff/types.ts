@@ -133,7 +133,7 @@ export interface AddEnumValue {
    * it was before, and its columns and table checks in the prior snapshot.
    * The inverse is a `removeEnumValue` built from it (#1222).
    */
-  revert?: Pick<RemoveEnumValue, 'values' | 'affectedColumns' | 'checks'>
+  revert?: Pick<RemoveEnumValue, 'values' | 'affectedColumns' | 'dependents'>
 }
 
 /**
@@ -167,13 +167,19 @@ export interface RemoveEnumValue {
    * `DROP DEFAULT` / `SET DEFAULT … ::"<enum>"` brackets only when
    * this is non-null.
    */
-  affectedColumns: readonly { table: string; column: string; default: string | null }[]
+  affectedColumns: readonly {
+    table: string
+    column: string
+    default: string | null
+    /** An array of the enum (`mood[]`): swapped to `"mood"[]`. */
+    array?: true
+  }[]
   /**
-   * Check constraints on the affected tables. A check comparing the column
-   * with a literal stays bound to the renamed type, so the swap fails unless
-   * they are dropped before it and added back after.
+   * Objects that stay bound to the renamed type and block the swap: checks
+   * and policies comparing a column with a literal, and foreign keys between
+   * the enum's columns. `drop` is emitted before the swap, `restore` after it.
    */
-  checks?: readonly { table: string; check: CheckSnapshot }[]
+  dependents?: { drop: readonly Change[]; restore: readonly Change[] }
 }
 
 /** A table's primary key as a change sees it. Empty `columns` = no key. */

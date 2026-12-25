@@ -343,7 +343,7 @@ kick db migrate up --confirm-enum-drop
 
 At `kick db generate` time, the Postgres path also probes for composite-type references to the enum (the rename-recreate `USING`-cast can't reach into composite fields) and aborts with `CompositeEnumReferenceError` if any exist.
 
-Check constraints on the tables that use the enum are dropped before the type swap and added back after it, because a check comparing the column with a literal stays bound to the old type. Views and partial indexes over those columns are not handled: rewrite the migration by hand if you have them.
+Some objects stay bound to the old type and block the swap: check constraints and row-level security policies on the tables that use the enum, and foreign keys between enum columns. The migration drops them before the swap and adds them back after it. Array columns of the enum are swapped too. This covers only what your schema declares. A check, policy or foreign key added by hand in a migration isn't in the snapshot, and neither are views or partial indexes over those columns. If you have any of those, rewrite the migration by hand.
 
 The `down.sql` of a migration that **adds** a value removes it again with the same rename-recreate. It fails while any row holds the added value, so update those rows before rolling back.
 
