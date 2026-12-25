@@ -59,6 +59,14 @@ import { unwrapTable, type TableDecl } from '../dsl/table'
 /** Map of column name → encoder/decoder. Built once at createDbClient time. */
 export type CodecMap = Map<string, (value: unknown) => unknown>
 
+/** What a query's result keys stand for. */
+interface QueryOutputs {
+  /** Aliased selections: alias → the column it selects, or undefined for any other expression. */
+  aliases?: ReadonlyMap<string, string | undefined>
+  /** The sources can't all be schema tables, so a boolean name may not be the boolean column. */
+  skipBooleans: boolean
+}
+
 /**
  * The relation keys a `db.query` call nests, at every depth, by the `queryId` of the query it runs.
  * Set by the relational query builder, which builds a fresh query per call, so the id is never
@@ -95,13 +103,12 @@ export class CodecPlugin implements KyselyPlugin {
 
   /** Output names with a boolean decoder. */
   private readonly booleans: ReadonlySet<string>
-  /** Per query: output names a boolean decoder must skip (see {@link skippedBooleans}). */
-  private skipped = new WeakMap<object, ReadonlySet<string>>()
+  /** Per query: what its output names stand for (see {@link queryOutputs}). */
+  private outputs = new WeakMap<object, QueryOutputs>()
 
   transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
     let node = args.node
-    const skip = this.skippedBooleans(node)
-    if (skip) this.skipped.set(args.queryId, skip)
+    if (this.decoders.size > 0) this.outputs.set(args.queryId, this.queryOutputs(node))
     if (this.comparisonEncoders.size > 0) {
       node = new ComparisonEncoder(this.comparisonEncoders).transformNode(node)
     }
@@ -113,26 +120,25 @@ export class CodecPlugin implements KyselyPlugin {
 
   async transformResult(args: PluginTransformResultArgs): Promise<QueryResult<UnknownRow>> {
     if (this.decoders.size === 0 && this.nestedDecoders.size === 0) return args.result
-    const skip = this.skipped.get(args.queryId)
+    const outputs = this.outputs.get(args.queryId)
     const walk = this.relationKeys.size > 0 ? relationWalks.get(args.queryId) : undefined
-    const rows = args.result.rows.map((row) => this.decodeRow(row, false, skip, walk))
+    const rows = args.result.rows.map((row) => this.decodeRow(row, false, outputs, walk))
     return { ...args.result, rows }
   }
 
   /**
-   * Decoders are keyed by output name, so `count(*) as active`, `jobs.status as active`, or an
-   * `active` from a CTE, derived table, UNION or raw SQL would read as the boolean column `active`.
-   * A boolean is decoded only where it can only be that column: every source is a schema table,
-   * and the selection isn't something else aliased to the column's name.
+   * Decoders are keyed by column name, so an aliased selection is read by what it selects:
+   * `issued_on as day` decodes as `issued_on`, and `count(*) as total` isn't decoded at all.
+   * A boolean is decoded only where it can only be that column: every source is a schema
+   * table — `active` from a CTE, derived table, UNION or raw SQL keeps its stored value.
    */
-  private skippedBooleans(node: RootOperationNode): ReadonlySet<string> | undefined {
-    if (this.booleans.size === 0) return undefined
+  private queryOutputs(node: RootOperationNode): QueryOutputs {
     let selections: SelectQueryNode['selections']
+    let unknownSources = false
     if (SelectQueryNode.is(node)) {
       const sources = [...(node.from?.froms ?? []), ...(node.joins ?? []).map((j) => j.table)]
-      if (node.with || node.setOperations?.length || !sources.every((s) => this.isSchemaTable(s))) {
-        return this.booleans
-      }
+      unknownSources =
+        !!node.with || !!node.setOperations?.length || !sources.every((s) => this.isSchemaTable(s))
       selections = node.selections
     } else if (
       InsertQueryNode.is(node) ||
@@ -143,19 +149,19 @@ export class CodecPlugin implements KyselyPlugin {
         .returning?.selections
     } else {
       // Raw SQL and anything else: nothing says where a column came from.
-      return this.booleans
+      unknownSources = true
     }
-    let skip: Set<string> | undefined
+    let aliases: Map<string, string | undefined> | undefined
     for (const { selection } of selections ?? []) {
       if (!AliasNode.is(selection) || !IdentifierNode.is(selection.alias)) continue
-      const name = selection.alias.name
-      if (!this.booleans.has(name)) continue
       const inner = selection.node
-      const sameColumn =
-        ReferenceNode.is(inner) && ColumnNode.is(inner.column) && inner.column.column.name === name
-      if (!sameColumn) (skip ??= new Set()).add(name)
+      const column =
+        ReferenceNode.is(inner) && ColumnNode.is(inner.column)
+          ? inner.column.column.name
+          : undefined
+      ;(aliases ??= new Map()).set(selection.alias.name, column)
     }
-    return skip
+    return { aliases, skipBooleans: unknownSources && this.booleans.size > 0 }
   }
 
   private isSchemaTable(source: OperationNode): boolean {
@@ -274,16 +280,16 @@ export class CodecPlugin implements KyselyPlugin {
   private decodeRow(
     row: UnknownRow,
     nested = false,
-    skip?: ReadonlySet<string>,
+    outputs?: QueryOutputs,
     walk?: ReadonlySet<string>,
   ): UnknownRow {
     let mutated = false
     const out: Record<string, unknown> = {}
     for (const key of Object.keys(row)) {
       const value = (row as Record<string, unknown>)[key]
-      const decoder = skip?.has(key)
-        ? undefined
-        : (this.decoders.get(key) ?? (nested ? this.nestedDecoders.get(key) : undefined))
+      const decoder = nested
+        ? (this.decoders.get(key) ?? this.nestedDecoders.get(key))
+        : this.topLevelDecoder(key, outputs)
       // ponytail: one key set per query, not per depth — a nested row's own column named like a
       // relation selected elsewhere in the same query is walked too. Track per depth if that bites.
       if (walk?.has(key) && isRelationPayload(value)) {
@@ -297,6 +303,12 @@ export class CodecPlugin implements KyselyPlugin {
       }
     }
     return (mutated ? out : row) as UnknownRow
+  }
+
+  private topLevelDecoder(key: string, outputs?: QueryOutputs) {
+    const column = outputs?.aliases?.has(key) ? outputs.aliases.get(key) : key
+    const decoder = column === undefined ? undefined : this.decoders.get(column)
+    return decoder === fromSqliteBoolean && outputs?.skipBooleans ? undefined : decoder
   }
 
   /**
