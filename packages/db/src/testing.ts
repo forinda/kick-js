@@ -233,7 +233,7 @@ export async function createPgTestDb<S>(opts: ServerTestDbOptions<S>): Promise<P
         // migrations. One without it is what a killed build left: rebuild.
         const finished = rows[0]?.note?.startsWith('kick_tpl created ') ?? false
         if (!finished) {
-          if (rows.length) await admin.query(`DROP DATABASE IF EXISTS "${template}" WITH (FORCE)`)
+          if (rows.length) await dropPgDatabase(admin, template)
           await buildPgTemplate(pg, admin, template, urlOf(template), opts)
         }
         await admin.query(`CREATE DATABASE "${name}" TEMPLATE "${template}"`)
@@ -272,7 +272,7 @@ export async function createPgTestDb<S>(opts: ServerTestDbOptions<S>): Promise<P
       const admin = new pg.Client({ connectionString: server })
       await admin.connect()
       try {
-        await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
+        await dropPgDatabase(admin, name)
       } finally {
         await admin.end()
       }
@@ -281,6 +281,23 @@ export async function createPgTestDb<S>(opts: ServerTestDbOptions<S>): Promise<P
 }
 
 type PgModule = typeof import('pg').default
+
+/**
+ * `DROP DATABASE … WITH (FORCE)`. A role that isn't a superuser may not terminate an autovacuum
+ * worker (`42501`); a plain drop cancels autovacuum itself, and our own pool is already closed.
+ * @internal
+ */
+export async function dropPgDatabase(
+  admin: { query(text: string): Promise<unknown> },
+  name: string,
+): Promise<void> {
+  try {
+    await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
+  } catch (err) {
+    if ((err as { code?: string }).code !== '42501') throw err
+    await admin.query(`DROP DATABASE IF EXISTS "${name}"`)
+  }
+}
 
 /** Create `template` and apply the migrations (or the schema) to it. */
 async function buildPgTemplate<S>(
@@ -322,7 +339,7 @@ async function buildPgTemplate<S>(
     await admin.query(`COMMENT ON DATABASE "${template}" IS '${createdNote('kick_tpl')}'`)
   } catch (err) {
     // A half-built template must not be copied by the next file.
-    await admin.query(`DROP DATABASE IF EXISTS "${template}" WITH (FORCE)`).catch(() => {})
+    await dropPgDatabase(admin, template).catch(() => {})
     throw err
   }
 }
