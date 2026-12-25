@@ -135,7 +135,7 @@ Every column type is on [Tables & Columns](./schema.md).
 | `drizzle-kit generate --custom`    | `kick db generate <name> --empty`                                                         |
 | `drizzle-kit migrate`, `migrate()` | `kick db migrate latest`, or `kickDbAdapter({ migrationsOnBoot: 'apply' })` on boot       |
 | no down migrations                 | `kick db migrate down` / `rollback` run each migration's `down.sql`                       |
-| —                                  | `kick db migrate review <id>`: unreviewed migrations don't run outside development        |
+| —                                  | `kick db migrate review <id>`: unreviewed migrations don't run                            |
 | `drizzle-kit check`                | the runner checks every migration's hash, and the live schema for drift, before applying  |
 | `drizzle-kit pull`                 | `kick db introspect`                                                                      |
 | `drizzle-kit push`                 | no equivalent: every change is a migration                                                |

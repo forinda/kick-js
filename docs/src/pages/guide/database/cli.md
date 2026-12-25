@@ -55,7 +55,7 @@ export default defineConfig({
 
 If your app already opens the database in a file that exports a migration adapter, return that one instead and keep a single connection: `adapter: async () => (await import('./src/db/client')).migrationAdapter` ([Getting started](./index.md#_4-create-the-client)).
 
-The plugin is opt-in: without it `kick db` is an unknown command. It also adds the schema types to `kick typegen` (see [`kick typegen`](#kick-typegen)). `kick` loads `.env` before running a command, so `NODE_ENV=development` there lets unreviewed migrations apply locally.
+The plugin is opt-in: without it `kick db` is an unknown command. It also adds the schema types to `kick typegen` (see [`kick typegen`](#kick-typegen)). `kick` loads `.env` before running a command. Unreviewed migrations don't apply unless the db config sets `allowUnreviewedInDev: true` and `NODE_ENV=development`.
 
 ### Standalone `kickjs-db`
 
@@ -353,7 +353,7 @@ It exits `0` whether or not anything is pending; use `kick db check` and the app
 kick db migrate review <id>
 ```
 
-Marks a migration reviewed by setting `reviewed: true` in its `meta.json` — the step that says someone read the SQL. Outside `NODE_ENV=development` the runner applies only reviewed migrations. Touches no database.
+Marks a migration reviewed by setting `reviewed: true` in its `meta.json` — the step that says someone read the SQL. The runner applies only reviewed migrations (see `allowUnreviewedInDev` for local iteration). Touches no database.
 
 ```text
 Reviewed 20261002_180017_add_pinned — it can now be applied.

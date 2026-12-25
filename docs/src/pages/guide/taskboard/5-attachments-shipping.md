@@ -588,7 +588,7 @@ bunx kick db migrate latest
 Applied batch 1: …_init, …_add_users, …_add_project_members, …_add_attachments
 ```
 
-Outside development the runner applies only migrations marked reviewed. A migration someone generated but never read stops the deploy. That's why every migration in this series went through `kick db migrate review`. The runner also checks each migration's hash and compares the live schema with the last snapshot before it changes anything. [Migrations](../database/migrations.md#boot-time-policy) covers the policy and its options.
+The runner applies only migrations marked reviewed. A migration someone generated but never read stops the deploy. That's why every migration in this series went through `kick db migrate review`. The runner also checks each migration's hash and compares the live schema with the last snapshot before it changes anything. [Migrations](../database/migrations.md#boot-time-policy) covers the policy and its options.
 
 Then start the server:
 

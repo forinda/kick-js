@@ -91,15 +91,16 @@ A `defineAdapter()` lifecycle adapter. It does not create or register the query 
 
 ### `KickDbAdapterConfig`
 
-| Option             | Type                                       | Default             | Description                                                                                 |
-| ------------------ | ------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------- |
-| `migrationAdapter` | `MigrationAdapter`                         | required            | `pgAdapter()`, `mysqlAdapter()`, `sqliteAdapter()`, `asyncSqliteAdapter()`                  |
-| `migrationsDir`    | `MigrationsLocation`                       | required            | A folder, several folders run as one history, or `migrationFiles(...)` for a bundled deploy |
-| `migrationsOnBoot` | `'fail-if-pending' \| 'apply' \| 'ignore'` | `'fail-if-pending'` | Throw on pending migrations, apply them (`migrateLatest`), or boot regardless               |
-| `driftCheck`       | `'error' \| 'warn' \| 'ignore'`            | runner default      | Drift detection when `apply` runs migrations                                                |
-| `requireReviewed`  | `boolean`                                  | `true` outside dev  | Refuse unreviewed migrations when `apply` runs them                                         |
-| `token`            | `InjectionToken<MigrationAdapter>`         | —                   | Register the migration adapter in DI for ad-hoc tooling                                     |
-| `bus`              | `KickEventBus`                             | —                   | DevTools bus; `db:migration-applied` fires after a boot-time apply                          |
+| Option                 | Type                                       | Default             | Description                                                                                 |
+| ---------------------- | ------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------- |
+| `migrationAdapter`     | `MigrationAdapter`                         | required            | `pgAdapter()`, `mysqlAdapter()`, `sqliteAdapter()`, `asyncSqliteAdapter()`                  |
+| `migrationsDir`        | `MigrationsLocation`                       | required            | A folder, several folders run as one history, or `migrationFiles(...)` for a bundled deploy |
+| `migrationsOnBoot`     | `'fail-if-pending' \| 'apply' \| 'ignore'` | `'fail-if-pending'` | Throw on pending migrations, apply them (`migrateLatest`), or boot regardless               |
+| `driftCheck`           | `'error' \| 'warn' \| 'ignore'`            | runner default      | Drift detection when `apply` runs migrations                                                |
+| `requireReviewed`      | `boolean`                                  | `true`              | Refuse unreviewed migrations when `apply` runs them                                         |
+| `allowUnreviewedInDev` | `boolean`                                  | `false`             | Let unreviewed migrations apply while `NODE_ENV=development`                                |
+| `token`                | `InjectionToken<MigrationAdapter>`         | —                   | Register the migration adapter in DI for ad-hoc tooling                                     |
+| `bus`                  | `KickEventBus`                             | —                   | DevTools bus; `db:migration-applied` fires after a boot-time apply                          |
 
 See [Migrations → Boot-time policy](../guide/database/migrations.md#boot-time-policy).
 

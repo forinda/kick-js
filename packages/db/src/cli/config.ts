@@ -27,6 +27,8 @@ export interface DbConfig {
   driftCheck?: DriftBehavior
   /** Tables and indexes drift leaves out, like runtime-created ones: `{ indexes: /^ix_e_/ }`. */
   driftIgnore?: DriftIgnore
+  /** Let unreviewed migrations apply while `NODE_ENV === 'development'`. Default off. */
+  allowUnreviewedInDev?: boolean
   /**
    * `'snake_case'`: migrations name tables and columns in snake_case while
    * the schema's keys stay camelCase. Pass the same `casing` to `createDbClient`.
@@ -91,5 +93,6 @@ export async function resolveDbConfig(opts: { configPath: string }): Promise<DbC
     adapter: db.adapter,
     driftCheck: db.driftCheck,
     driftIgnore: db.driftIgnore,
+    allowUnreviewedInDev: db.allowUnreviewedInDev,
   }
 }

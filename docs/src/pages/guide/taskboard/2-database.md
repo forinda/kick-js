@@ -244,7 +244,7 @@ bunx kick db migrate latest
 ```
 :::
 
-Outside development the runner refuses unreviewed migrations, so a migration nobody looked at never reaches production. [Migrations](../database/migrations.md) covers status, rollback and the rest.
+The runner refuses unreviewed migrations, so a migration nobody looked at never reaches production. [Migrations](../database/migrations.md) covers status, rollback and the rest.
 
 In development you rarely need `migrate latest` by hand — the app applies pending migrations as it boots. That's the `kickDbAdapter` in `src/index.ts` (`migrationAdapter` comes from `src/db/client.ts`, [above](#mount-the-kick-db-commands)):
 

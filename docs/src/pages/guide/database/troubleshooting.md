@@ -11,10 +11,10 @@ Find the message you see, read why it happens, apply the fix. Messages are quote
 ### `Migration <id> is unreviewed`
 
 ```text
-Migration <id> is unreviewed (meta.json reviewed: false) — run `kick db migrate review <id>` before applying outside dev
+Migration <id> is unreviewed (meta.json reviewed: false) — run `kick db migrate review <id>` before applying
 ```
 
-**Why.** Outside `NODE_ENV=development` the runner applies only migrations someone marked as read. `kick db check` reports the same thing as `<id> is not reviewed`.
+**Why.** The runner applies only migrations someone marked as read, in every environment. `kick db check` reports the same thing as `<id> is not reviewed`.
 
 **Fix.** Read the migration's `up.sql`, then:
 
@@ -36,7 +36,7 @@ bunx kick db migrate review <id>
 ```
 :::
 
-Commit the changed `meta.json`. In development, `kick` loads `.env`, and `NODE_ENV=development` there skips the gate.
+Commit the changed `meta.json`. To skip the gate while iterating locally, set `allowUnreviewedInDev: true` in the db config to let them apply while `NODE_ENV=development`.
 
 ### `Hash mismatch for migration`
 

@@ -163,7 +163,7 @@ kickDbAdapter({
 })
 ```
 
-`migrateLatest()`, `migrateStatus()` and the rest take it the same way. Bundled migrations go through the same checks as a folder: an unreviewed one is refused outside development, and a reviewed one whose text changed fails its hash. An array mixes bundled files and folders as one history. The `kick db` commands still read the folder; the bundle is for the deployed app.
+`migrateLatest()`, `migrateStatus()` and the rest take it the same way. Bundled migrations go through the same checks as a folder: an unreviewed one is refused, and a reviewed one whose text changed fails its hash. An array mixes bundled files and folders as one history. The `kick db` commands still read the folder; the bundle is for the deployed app.
 
 ### Several instances
 

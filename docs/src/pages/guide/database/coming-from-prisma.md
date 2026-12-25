@@ -110,7 +110,7 @@ Every column type is on [Tables & Columns](./schema.md).
 | Prisma                                 | kick/db                                                                          |
 | -------------------------------------- | -------------------------------------------------------------------------------- |
 | `prisma migrate dev --name add_posts`  | `kick db generate add_posts` — writes the SQL; nothing runs yet                  |
-| (edit `migration.sql` before applying) | read `up.sql`, then `kick db migrate review <id>` — required outside development |
+| (edit `migration.sql` before applying) | read `up.sql`, then `kick db migrate review <id>` — required                     |
 | `prisma migrate deploy`                | `kick db migrate latest`                                                         |
 | `prisma migrate status`                | `kick db migrate status`                                                         |
 | no down migrations                     | every migration has a `down.sql`; `kick db migrate down` / `rollback` reverse it |
