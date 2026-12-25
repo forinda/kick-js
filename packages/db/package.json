@@ -1,6 +1,6 @@
 {
   "name": "@forinda/kickjs-db",
-  "version": "9.0.1",
+  "version": "9.0.2",
   "description": "KickJS-native ORM — code-first schema, reversible migrations, multi-dialect SQL builder",
   "keywords": [
     "kickjs",
