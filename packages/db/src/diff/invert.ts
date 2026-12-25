@@ -19,6 +19,7 @@ import type { TableSnapshot } from '../snapshot/types'
  */
 export function invertChanges(forward: ChangeSet): ChangeSet {
   const reversed: Change[] = []
+  const reverted = new Set<string>()
   for (const change of forward) {
     // `createSchema` has no inverse by design. A schema can hold objects this
     // app never declared, so a generated DROP SCHEMA could destroy data the
@@ -27,6 +28,16 @@ export function invertChanges(forward: ChangeSet): ChangeSet {
     if (change.kind === 'createSchema') continue
     // Roles are the server's, not this database's: a down migration leaves them.
     if (change.kind === 'createRole' || change.kind === 'alterRole') continue
+    // Values added to one enum come out in one rename-recreate (#1222).
+    if (change.kind === 'addEnumValue' && change.revert) {
+      if (reverted.has(change.enum)) continue
+      reverted.add(change.enum)
+      const removed = forward.flatMap((c) =>
+        c.kind === 'addEnumValue' && c.enum === change.enum ? [c.value] : [],
+      )
+      reversed.push({ kind: 'removeEnumValue', enum: change.enum, removed, ...change.revert })
+      continue
+    }
     reversed.push(invert(change))
   }
   const { ordered, cyclic } = childrenFirst(reversed.toReversed(), forward)
@@ -169,10 +180,9 @@ function invert(
     case 'dropEnum':
       return { kind: 'createEnum', enum: change.enum }
     case 'addEnumValue':
-      // PG can't ALTER TYPE … DROP VALUE without recreating the type +
-      // touching every column that uses it. Down-migrations carry the
-      // forward change verbatim; the operator gets a draft + a clear
-      // signal that the down won't auto-revert.
+      // Only a change built without `revert` (by hand, not by the diff)
+      // lands here: it has nothing to recreate the type from, so the down
+      // keeps the forward statement as a draft to rewrite.
       return change
     case 'alterPrimaryKey':
       return {
@@ -223,9 +233,8 @@ const AMBIGUOUS_REVERSE_KINDS = new Set<Change['kind']>([
   'dropTable',
   'dropColumn',
   'alterColumn',
-  // PG enum value additions can't auto-reverse — drop-value isn't
-  // supported without recreating the type. The down draft surfaces
-  // the forward statement so the operator manually rewrites it.
+  // PG has no DROP VALUE: the down recreates the type, and fails while
+  // a row holds the added value.
   'addEnumValue',
   // Removed values can't auto-reverse for the symmetric reason: the
   // value(s) that disappeared from the schema may have been held by

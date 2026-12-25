@@ -1,4 +1,4 @@
-import type { Change, ChangeSet } from '../diff/types'
+import type { Change, ChangeSet, RemoveEnumValue } from '../diff/types'
 import type { ColumnSnapshot, PolicySnapshot, RoleSnapshot, TableSnapshot } from '../snapshot/types'
 import { primaryKeyOf, snapshotTableName } from '../snapshot/name'
 import { quoteIdent, quoteLiteral, allowsExpressionDefault, isFunctionCall } from './identifiers'
@@ -208,7 +208,8 @@ function emitRemoveEnumValueRecreate(change: {
   enum: string
   removed: readonly string[]
   values: readonly string[]
-  affectedColumns: readonly { table: string; column: string; default: string | null }[]
+  affectedColumns: readonly RemoveEnumValue['affectedColumns'][number][]
+  dependents?: RemoveEnumValue['dependents']
 }): string {
   const safeName = sanitizeForLineComment(quoteIdent(change.enum))
   const removedList = change.removed.map((v) => sanitizeForLineComment(quoteLiteral(v))).join(', ')
@@ -234,7 +235,11 @@ function emitRemoveEnumValueRecreate(change: {
     `-- value will fail loudly rather than silently coerce.`,
   ]
 
+  // What stays bound to the renamed type and blocks the swap comes off
+  // around it: checks, policies, foreign keys between the enum's columns.
+  const dependents = change.dependents ?? { drop: [], restore: [] }
   const body: string[] = [
+    ...dependents.drop.map(emitChange),
     renderAlterType(alterTypeRenameTo(change.enum, oldTypeRawName)),
     `CREATE TYPE ${typeName} AS ENUM (${valuesList});`,
   ]
@@ -245,13 +250,15 @@ function emitRemoveEnumValueRecreate(change: {
     // to pre-M5.A.1 output, so existing migration hashes stay valid).
     const tableIdent = quoteIdent(col.table)
     const columnIdent = quoteIdent(col.column)
+    const type = col.array ? `${typeName}[]` : typeName
+    const text = col.array ? 'text[]' : 'text'
     if (col.default != null) {
       body.push(`ALTER TABLE ${tableIdent} ALTER COLUMN ${columnIdent} DROP DEFAULT;`)
     }
     body.push(
       `ALTER TABLE ${tableIdent}`,
-      `  ALTER COLUMN ${columnIdent} TYPE ${typeName}`,
-      `  USING ${columnIdent}::text::${typeName};`,
+      `  ALTER COLUMN ${columnIdent} TYPE ${type}`,
+      `  USING ${columnIdent}::${text}::${type};`,
     )
     if (col.default != null) {
       // Strip any existing `::"<old-enum>"` cast so we don't double-
@@ -259,10 +266,11 @@ function emitRemoveEnumValueRecreate(change: {
       // through the freshly-created type name.
       const literal = stripDefaultTypeCast(col.default)
       body.push(
-        `ALTER TABLE ${tableIdent} ALTER COLUMN ${columnIdent} SET DEFAULT ${literal}::${typeName};`,
+        `ALTER TABLE ${tableIdent} ALTER COLUMN ${columnIdent} SET DEFAULT ${literal}::${type};`,
       )
     }
   }
+  body.push(...dependents.restore.map(emitChange))
   body.push(`DROP TYPE ${oldTypeName};`)
 
   return [...header, ...body].join('\n')

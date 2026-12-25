@@ -1,8 +1,9 @@
 import { RemovedValueAsDefaultError } from '../errors'
 import { pgPrimaryKeyName, primaryKeyOf, snapshotTableName } from '../snapshot/name'
 import { toDbName } from '../snapshot/casing'
+import { formatDefault } from '../emit/pg'
 import type { PolicySnapshot, SchemaSnapshot, TableSnapshot, ViewSnapshot } from '../snapshot/types'
-import type { Change, ChangeSet, PrimaryKeyShape } from './types'
+import type { AddEnumValue, Change, ChangeSet, PrimaryKeyShape, RemoveEnumValue } from './types'
 
 /**
  * Renames to apply instead of a drop and an add. Names are qualified
@@ -123,7 +124,7 @@ export function diff(
   // Drop enums after every dependent table change has been emitted.
   diffEnumsDropPhase(prev, next, changes)
 
-  return withRowLevelSecurity(prev, next, withViews(prev, next, changes))
+  return withRowLevelSecurity(prev, next, withViews(prev, next, withoutRemovalChecks(changes)))
 }
 
 const policyKey = (p: PolicySnapshot) =>
@@ -375,24 +376,31 @@ function diffEnumsCreatePhase(prev: SchemaSnapshot, next: SchemaSnapshot, change
     const nextValues = new Set(e.values)
     const nextValueList = e.values
 
-    let lastInsertedAt = -1
+    let revert: AddEnumValue['revert']
     for (let i = 0; i < nextValueList.length; i++) {
       const value = nextValueList[i]
-      if (priorValues.has(value)) {
-        lastInsertedAt = i
-        continue
-      }
+      if (priorValues.has(value)) continue
       // New value — emit ADD VALUE. PG honours the BEFORE clause so
       // we preserve the declaration order on existing values.
       const before = nextValueList[i + 1]
       const beforeIsExisting = before != null && priorValues.has(before)
+      // The down takes the value out again: the enum, its columns and what
+      // depends on them as they are once every other change is undone (#1222).
+      if (!revert) {
+        const affectedColumns = enumColumns(prev, name)
+        revert = {
+          values: prior.values,
+          affectedColumns,
+          ...dependentsOf(prev, undefined, affectedColumns),
+        }
+      }
       changes.push({
         kind: 'addEnumValue',
         enum: name,
         value,
         ...(beforeIsExisting ? { before } : {}),
+        revert,
       })
-      void lastInsertedAt
     }
 
     // Removed values — collect in declaration order from the prior
@@ -400,17 +408,14 @@ function diffEnumsCreatePhase(prev: SchemaSnapshot, next: SchemaSnapshot, change
     // originally wrote.
     const removed = prior.values.filter((v) => !nextValues.has(v))
     if (removed.length > 0) {
-      const affectedColumns = collectColumnsByEnumType(next, name)
       // M5.A.1 — pull each affected column's default off the PRIOR
       // snapshot. The default is what the column had before the
       // migration; we restore it (cast through the new type) after
       // the type swap. Reading from `prev` keeps the dance idempotent
       // with respect to schema-author intent.
-      // In-place assign — collectColumnsByEnumType builds fresh objects,
-      // so mutating them here is safe and skips a per-entry spread copy.
-      const affectedColumnsWithDefaults = affectedColumns.map((c) =>
-        Object.assign(c, { default: readPriorDefault(prev, c.table, c.column) }),
-      )
+      // The removal runs before every table change, so its columns are the
+      // prior snapshot's, under their prior names.
+      const affectedColumnsWithDefaults = enumColumns(prev, name)
       // Refuse at diff time when the column's default is being dropped
       // from the enum. The operator must update the column default
       // in the schema first.
@@ -427,36 +432,108 @@ function diffEnumsCreatePhase(prev: SchemaSnapshot, next: SchemaSnapshot, change
         removed,
         values: nextValueList,
         affectedColumns: affectedColumnsWithDefaults,
+        ...dependentsOf(prev, next, affectedColumnsWithDefaults),
       })
     }
   }
 }
 
 /**
- * Walk the next snapshot for columns whose declared type matches the
- * enum being modified. The emitter rewrites each via
- * `ALTER TABLE … ALTER COLUMN … TYPE foo USING column::text::foo`
- * inside the rename-recreate block.
+ * The columns of `snapshot` typed as the enum or an array of it, with their
+ * defaults. The emitter swaps each to the recreated type.
  */
-function collectColumnsByEnumType(
+function enumColumns(
   snapshot: SchemaSnapshot,
   enumName: string,
-): { table: string; column: string }[] {
-  const out: { table: string; column: string }[] = []
-  for (const [tableName, table] of Object.entries(snapshot.tables)) {
-    for (const [columnName, column] of Object.entries(table.columns)) {
-      if (column.type === enumName) {
-        out.push({ table: tableName, column: columnName })
-      }
+): RemoveEnumValue['affectedColumns'][number][] {
+  const out: RemoveEnumValue['affectedColumns'][number][] = []
+  for (const [table, t] of Object.entries(snapshot.tables)) {
+    for (const [column, c] of Object.entries(t.columns)) {
+      const array = c.type === `${enumName}[]`
+      if (c.type !== enumName && !array) continue
+      out.push({
+        table,
+        column,
+        default: readPriorDefault(snapshot, table, column),
+        ...(array ? { array: true as const } : {}),
+      })
     }
   }
   return out
 }
 
 /**
- * Pull the literal default expression off the prior-snapshot column.
- * Returns `null` when the table/column doesn't exist in `prev` (i.e.
- * a column added in the same diff that introduces the enum change).
+ * What blocks the type swap on the prior snapshot's `columns`: the checks on
+ * their tables, the foreign keys between them, and (for a down, where nothing
+ * else re-creates them) the policies on their tables. A forward removal
+ * passes `next`: a check comes back as `next` declares it, since the prior
+ * expression may name a removed value, and a check `next` drops stays gone.
+ */
+function dependentsOf(
+  prev: SchemaSnapshot,
+  next: SchemaSnapshot | undefined,
+  columns: readonly { table: string; column: string }[],
+): Pick<RemoveEnumValue, 'dependents'> {
+  const byTable = new Map<string, Set<string>>()
+  for (const c of columns) byTable.set(c.table, (byTable.get(c.table) ?? new Set()).add(c.column))
+  const uses = (table: string, names: string[]) => names.some((n) => byTable.get(table)?.has(n))
+  const drop: Change[] = []
+  const restore: Change[] = []
+  for (const table of byTable.keys()) {
+    const t = prev.tables[table]!
+    // ponytail: every check on the table, not only those naming the column;
+    // the type swap rewrites the table anyway, so re-validating them is cheap.
+    for (const check of t.checks) {
+      drop.push({ kind: 'dropCheck', table, check })
+      const after = next ? next.tables[table]?.checks.find((c) => c.name === check.name) : check
+      if (after) restore.push({ kind: 'addCheck', table, check: after })
+    }
+    // A forward migration already drops and re-creates these around the
+    // removal (withRowLevelSecurity counts it as reshaping the table).
+    if (!next) {
+      for (const policy of t.policies ?? []) {
+        drop.push({ kind: 'dropPolicy', table, policy })
+        restore.push({ kind: 'createPolicy', table, policy })
+      }
+    }
+  }
+  for (const [table, t] of Object.entries(prev.tables)) {
+    for (const fk of t.foreignKeys) {
+      if (!uses(table, fk.columns) && !uses(fk.refTable, fk.refColumns)) continue
+      drop.push({ kind: 'dropForeignKey', table, fk })
+      restore.push({ kind: 'addForeignKey', table, fk })
+    }
+  }
+  return drop.length > 0 ? { dependents: { drop, restore } } : {}
+}
+
+/**
+ * A value removal drops the checks on its tables and restores the ones
+ * `next` keeps, in their `next` form: the table diff's own drop and re-add of
+ * those checks would then run against constraints that are already gone.
+ */
+function withoutRemovalChecks(changes: Change[]): Change[] {
+  const handled = new Set(
+    changes.flatMap((c) =>
+      c.kind === 'removeEnumValue'
+        ? (c.dependents?.drop ?? []).flatMap((d) =>
+            d.kind === 'dropCheck' ? [`${d.table}\0${d.check.name}`] : [],
+          )
+        : [],
+    ),
+  )
+  if (handled.size === 0) return changes
+  return changes.filter(
+    (c) =>
+      !(c.kind === 'dropCheck' || c.kind === 'addCheck') ||
+      !handled.has(`${c.table}\0${c.check.name}`),
+  )
+}
+
+/**
+ * The prior-snapshot column's default as SQL (`'active'`, not the bare
+ * `active` the snapshot holds), or `null` when it has none or the
+ * table/column doesn't exist in `prev` (a column added in this diff).
  */
 function readPriorDefault(
   prev: SchemaSnapshot,
@@ -466,8 +543,8 @@ function readPriorDefault(
   const table = prev.tables[tableName]
   if (!table) return null
   const column = table.columns[columnName]
-  if (!column) return null
-  return column.default
+  if (!column || column.default == null) return null
+  return formatDefault(column.default, column.type, column.defaultSql)
 }
 
 /**
