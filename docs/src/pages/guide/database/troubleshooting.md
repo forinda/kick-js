@@ -36,7 +36,7 @@ bunx kick db migrate review <id>
 ```
 :::
 
-Commit the changed `meta.json`. To skip the gate while iterating locally, set `allowUnreviewedInDev: true` in the db config to let them apply while `NODE_ENV=development`.
+Commit the changed `meta.json`. To skip the gate while iterating locally, set `allowUnreviewedInDev: true` in the db config to let them apply while `NODE_ENV=development`. That covers `kick db` commands only; for `migrationsOnBoot: 'apply'`, pass `allowUnreviewedInDev: true` to `kickDbAdapter` as well.
 
 ### `Hash mismatch for migration`
 
