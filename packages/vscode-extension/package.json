@@ -536,7 +536,7 @@
     "@types/vscode": "^1.150.0",
     "@vscode/vsce": "^4.1.1",
     "sharp": "^0.35.6",
-    "tm-grammars": "^1.34.0",
+    "tm-grammars": "^1.34.3",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "vscode-tmlanguage-snapshot": "^2.0.0"
