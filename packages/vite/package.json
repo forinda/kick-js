@@ -56,7 +56,7 @@
     "@forinda/kickjs-cli": "workspace:*",
     "@forinda/kickjs-view": "workspace:*",
     "@types/node": "^26.6.12",
-    "miniflare": "^4.20260730.0",
+    "miniflare": "^5.20261217.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
