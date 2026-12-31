@@ -156,7 +156,7 @@ Two things Prisma doesn't do: the runner refuses a migration nobody marked revie
 
 ### Find with related rows
 
-::: code-group
+::: code-group orm
 
 ```ts [Prisma]
 const user = await prisma.user.findUnique({
@@ -188,7 +188,7 @@ const user = await db.query.users.findFirst({
 
 ### A filtered, paginated list
 
-::: code-group
+::: code-group orm
 
 ```ts [Prisma]
 const page = await prisma.post.findMany({
@@ -216,7 +216,7 @@ const page = await db
 
 ### Create a row with its children
 
-::: code-group
+::: code-group orm
 
 ```ts [Prisma]
 const post = await prisma.user.create({
@@ -249,7 +249,7 @@ Inside `transaction()` the plain `db` joins it too, so a repository holding `db`
 
 ### Upsert and a counter
 
-::: code-group
+::: code-group orm
 
 ```ts [Prisma]
 await prisma.user.upsert({
@@ -280,7 +280,7 @@ Both are single statements, so they're safe under concurrency; `upsert` works th
 
 ### A duplicate
 
-::: code-group
+::: code-group orm
 
 ```ts [Prisma]
 import { Prisma } from '@prisma/client'

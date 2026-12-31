@@ -54,7 +54,7 @@ bunx kick add sqlite
 The `kick db` command tree ships inside `@forinda/kickjs-db`, not the base CLI, and is **opt-in**. Until you mount it, `kick db generate` is not a command — this is the most common "why doesn't this work" in the setup.
 :::
 
-::: code-group
+::: code-group db-config
 
 ```ts [kick.config.ts]
 import { defineConfig } from '@forinda/kickjs-cli'

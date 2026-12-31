@@ -12,7 +12,7 @@ The examples use Postgres. Everything kick/db shown here runs as written.
 
 ## The schema
 
-::: code-group
+::: code-group orm
 
 ```ts [Drizzle]
 import { relations } from 'drizzle-orm'
@@ -149,7 +149,7 @@ The snapshots don't interchange. To move an existing project, baseline rather th
 
 `db.query` works the way you know, with the expression builder in place of Drizzle's operator helpers:
 
-::: code-group
+::: code-group orm
 
 ```ts [Drizzle]
 const user = await db.query.users.findFirst({
@@ -219,7 +219,7 @@ Drizzle's core API imports a column object and an operator for each condition; k
 
 ### A filtered, paginated list
 
-::: code-group
+::: code-group orm
 
 ```ts [Drizzle]
 import { and, desc, eq, like } from 'drizzle-orm'
@@ -249,7 +249,7 @@ const page = await db
 
 ### Upsert and a counter
 
-::: code-group
+::: code-group orm
 
 ```ts [Drizzle]
 await db
@@ -280,7 +280,7 @@ await db
 
 ### Transactions
 
-::: code-group
+::: code-group orm
 
 ```ts [Drizzle]
 const post = await db.transaction(async (tx) => {
