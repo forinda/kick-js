@@ -58,7 +58,7 @@ export function registerTinkerCommand(program: Command): void {
     })
 }
 
-function generateTinkerScript(entryPath: string, displayPath: string): string {
+export function generateTinkerScript(entryPath: string, displayPath: string): string {
   const entryUrl = pathToFileURL(entryPath).href
 
   return `
@@ -88,11 +88,25 @@ try {
 try {
   await import('${entryUrl}')
 } catch (err) {
-  console.warn('  Warning: ' + err.message)
+  // An error's message can be empty (a bare TypeError, say), so never report it
+  // alone: the stack names the error and where it came from, and String(err)
+  // covers a thrown non-Error.
+  const detail = err instanceof Error ? (err.stack || err.name + ': ' + err.message) : String(err)
+  console.warn('  Warning: ${displayPath} failed to load.')
+  console.warn(detail.split('\\n').map((line) => '    ' + line).join('\\n'))
   console.warn('  Container may be partially initialized.\\n')
 }
 
 const container = Container.getInstance()
+
+// The banner goes out before the REPL starts: repl.start() writes its prompt
+// immediately, so anything logged after it lands beside the prompt
+// ("kick>   Available globals:").
+console.log('  Available globals:')
+console.log('    container    — DI container instance')
+console.log('    resolve(T)   — shorthand for container.resolve(T)')
+console.log('    Container, Logger, HttpException, HttpStatus')
+console.log()
 
 // Start REPL
 const repl = await import('node:repl')
@@ -104,12 +118,6 @@ server.context.resolve = (token) => container.resolve(token)
 server.context.Logger = Logger
 server.context.HttpException = HttpException
 server.context.HttpStatus = HttpStatus
-
-console.log('  Available globals:')
-console.log('    container    — DI container instance')
-console.log('    resolve(T)   — shorthand for container.resolve(T)')
-console.log('    Container, Logger, HttpException, HttpStatus')
-console.log()
 
 server.on('exit', () => {
   console.log('\\n  Goodbye!\\n')
