@@ -1,5 +1,13 @@
 # @forinda/kickjs-cli
 
+## 8.20.1
+
+### Patch Changes
+
+- [#1244](https://github.com/forinda/kick-js/pull/1244) [`6af65e6`](https://github.com/forinda/kick-js/commit/6af65e66a6af0a5e539836c08cab74a2bf51e4da) Thanks [@forinda](https://github.com/forinda)! - `kick tinker` now says what went wrong when the entry fails to load. It reported `'  Warning: ' + err.message`, so an error with an empty message — a bare `new TypeError()`, say — printed `Warning:` and nothing else, leaving only "Container may be partially initialized" to go on. It now names the entry and prints the stack, and a thrown non-Error is reported too.
+  
+  The globals banner also prints before the REPL starts. `repl.start()` writes its prompt at once, so the banner used to land beside it as `kick>   Available globals:`.
+
 ## 8.20.0
 
 ### Minor Changes
