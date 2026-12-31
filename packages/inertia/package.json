@@ -32,7 +32,7 @@
     "clean": "rm -rf dist .wireit"
   },
   "devDependencies": {
-    "@fastify/middie": "^9.4.0",
+    "@fastify/middie": "^9.4.1",
     "@forinda/kickjs": "workspace:*",
     "@swc/core": "^1.16.32",
     "@types/node": "^26.6.12",

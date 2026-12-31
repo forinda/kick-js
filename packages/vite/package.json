@@ -58,7 +58,7 @@
     "@types/node": "^26.6.12",
     "miniflare": "^4.20260730.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "publishConfig": {

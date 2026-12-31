@@ -57,7 +57,7 @@
     "@forinda/kickjs-cli-kit": "workspace:*"
   },
   "devDependencies": {
-    "@fastify/middie": "^9.4.0",
+    "@fastify/middie": "^9.4.1",
     "@forinda/kickjs": "workspace:*",
     "@swc/core": "^1.16.32",
     "@types/ejs": "^3.1.5",
