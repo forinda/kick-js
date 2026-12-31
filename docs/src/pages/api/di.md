@@ -189,12 +189,33 @@ const users = container.resolve('UserService') // UserService
 
 In a KickJS app, `kick typegen` does this for you.
 
-## One copy only
+## Two copies in one tree
 
-Each installed copy of this package has its own global container and its own record of decorated classes, so a class decorated against one copy is missing from the other, with no error. The package warns when a second copy loads:
+You do not install this package — `@forinda/kickjs` carries it. That also means
+you cannot dedupe it directly: two `@forinda/kickjs` versions anywhere in the
+tree (one pulled by the app, another by a `@forinda/kickjs-*` package) bring a
+copy of this one each.
+
+So the container does not live in the module scope that a duplicate would
+split. It lives on `globalThis`, and every copy that agrees on the container
+contract resolves against the same one — a class decorated against either copy
+is registered in the container both read. The duplicate costs bytes, nothing
+more, and the package says so at `console.debug`:
 
 ```
-@forinda/kickjs-di is loaded twice:
+@forinda/kickjs-di is loaded twice but the copies share one container:
 ```
 
-If you see it, make sure only one version is installed (`pnpm why @forinda/kickjs-di`). In a KickJS app, remove any direct dependency on `@forinda/kickjs-di` and let `@forinda/kickjs` bring it.
+Copies that do **not** agree on the contract — one of them predates the shared
+container, or a future version changes its shape — keep a container each, and
+registrations split between them with no error. That case warns:
+
+```
+@forinda/kickjs-di is loaded twice, and the two copies cannot share a container:
+```
+
+Fix it where it comes from: `pnpm why @forinda/kickjs` (npm: `npm ls
+@forinda/kickjs`, yarn: `yarn why @forinda/kickjs`), then align the versions
+— including the ones your other `@forinda/kickjs-*` packages depend on. A
+direct dependency on `@forinda/kickjs-di` is still worth removing; let
+`@forinda/kickjs` bring it.

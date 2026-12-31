@@ -508,7 +508,7 @@ importers:
   packages/kickjs:
     dependencies:
       '@forinda/kickjs-di':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../di
       '@forinda/kickjs-schema':
         specifier: workspace:^

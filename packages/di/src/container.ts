@@ -132,6 +132,75 @@ interface PersistentStore {
   resolvedInstances: Map<string, any>
 }
 
+/**
+ * The process-wide container, shared across copies of this package.
+ *
+ * Two installed copies each keep their own module scope, so a `static
+ * instance` field gives each its own container: half the app's registrations
+ * end up in one container and the resolutions in the other, with no error
+ * (forinda/kick-js#1230). An adopter cannot prevent that — `@forinda/kickjs`
+ * carries this package as a dependency, so two kickjs versions anywhere in a
+ * tree mean two di copies, whatever the adopter's own manifest says.
+ *
+ * The container therefore lives on `globalThis`, next to the persistent
+ * store that already crosses copies, and every copy that agrees on
+ * {@link CONTAINER_CONTRACT} resolves against the same one.
+ */
+const SHARED_CONTAINER_KEY = Symbol.for('@forinda/kickjs-di:global-container')
+
+/**
+ * The version of the container's cross-copy contract. Bump it in the same
+ * change that alters what a *consumer* of a shared container may call on it
+ * — a new method a sibling copy's code would invoke, or a change to the
+ * meaning of one. Copies that disagree on it do NOT share: an older copy
+ * must never be handed a container whose shape it predates, because the
+ * resulting `TypeError` is worse than the isolation it replaced. Copies
+ * that disagree fall back to one container each, which is the behaviour
+ * this whole mechanism replaces, and `instance-guard.ts` says so.
+ *
+ * Exported for `instance-guard.ts` only; not part of the package's entry.
+ */
+export const CONTAINER_CONTRACT = 1
+
+interface SharedContainerSlot {
+  contract: number
+  container: Container
+}
+
+/**
+ * This copy's own container — used only when the shared slot is held by a
+ * copy on a different contract.
+ */
+let ownGlobalContainer: Container | undefined
+
+function sharedSlot(): SharedContainerSlot | undefined {
+  return (globalThis as Record<symbol, unknown>)[SHARED_CONTAINER_KEY] as
+    | SharedContainerSlot
+    | undefined
+}
+
+/** The process-wide container, or `undefined` before the first one exists. */
+function readGlobalContainer(): Container | undefined {
+  const slot = sharedSlot()
+  if (slot && slot.contract === CONTAINER_CONTRACT) return slot.container
+  return ownGlobalContainer
+}
+
+/**
+ * Publish `container` as the process-wide one. A slot another contract
+ * already holds is left alone — see {@link CONTAINER_CONTRACT}.
+ */
+function writeGlobalContainer(container: Container): void {
+  const slot = sharedSlot()
+  if (!slot || slot.contract === CONTAINER_CONTRACT) {
+    ;(globalThis as Record<symbol, unknown>)[SHARED_CONTAINER_KEY] = {
+      contract: CONTAINER_CONTRACT,
+      container,
+    } satisfies SharedContainerSlot
+  }
+  ownGlobalContainer = container
+}
+
 function getPersistentStore(): PersistentStore {
   if (!(globalThis as any).__kickjs_persistent) {
     ;(globalThis as any).__kickjs_persistent = {
@@ -218,7 +287,17 @@ export function installDecoratorHooks(decoratorHooks: {
  * @see https://kickjs.app/guide/dependency-injection
  */
 export class Container {
-  private static instance: Container
+  /**
+   * The process-wide container. Backed by a `globalThis` slot rather than a
+   * class field so two installed copies of this package share one — see
+   * {@link SHARED_CONTAINER_KEY}.
+   */
+  private static get instance(): Container | undefined {
+    return readGlobalContainer()
+  }
+  private static set instance(container: Container) {
+    writeGlobalContainer(container)
+  }
   private registrations = new Map<any, Registration>()
   /**
    * Bindings from {@link registerFallback}, kept apart from `registrations`
@@ -320,17 +399,19 @@ export class Container {
   }
 
   static getInstance(): Container {
-    if (!Container.instance) {
-      Container.instance = new Container()
-      Container.instance.isGlobal = true
+    let container = Container.instance
+    if (!container) {
+      container = new Container()
+      container.isGlobal = true
+      Container.instance = container
     }
     // Flush any decorator registrations that queued before the container existed
     if (hooks.onReady) {
       const onReady = hooks.onReady
       hooks.onReady = null
-      onReady(Container.instance)
+      onReady(container)
     }
-    return Container.instance
+    return container
   }
 
   /**
@@ -339,18 +420,19 @@ export class Container {
    * so they survive both reset() and Vite module re-evaluation.
    */
   static reset(): void {
-    Container.instance = new Container()
-    Container.instance.isGlobal = true
+    const fresh = new Container()
+    fresh.isGlobal = true
+    Container.instance = fresh
     // Notify decorators so they update their container reference
-    hooks.onReset?.(Container.instance)
+    hooks.onReset?.(fresh)
     // Replay persistent registrations from globalThis store
     const store = getPersistentStore()
     for (const { token, factory, scope } of store.factories) {
-      if (!Container.instance.has(token)) {
+      if (!fresh.has(token)) {
         // Check if we have a previously resolved instance for this token
         const name = tokenName(token)
         const existing = store.resolvedInstances.get(name)
-        Container.instance.registrations.set(
+        fresh.registrations.set(
           token,
           createReg({
             target: Object as any,
@@ -365,8 +447,8 @@ export class Container {
       }
     }
     for (const { token, instance } of store.instances) {
-      if (!Container.instance.has(token)) {
-        Container.instance.registrations.set(
+      if (!fresh.has(token)) {
+        fresh.registrations.set(
           token,
           createReg({
             target: instance.constructor,

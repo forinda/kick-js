@@ -40,7 +40,10 @@ packages/               # Workspace packages (@forinda/kickjs* on npm unless pri
   client/               # @forinda/kickjs-client — typed fetch client (frontend)
   vite/                 # Vite HMR plugin + typegen watcher
   di/                   # @forinda/kickjs-di — the DI container + DI decorators;
-                        #   kickjs depends on the exact version and re-exports it
+                        #   kickjs depends on it (`workspace:^` → a caret range when
+                        #   published, so package managers can dedupe) and re-exports it.
+                        #   The global container lives on globalThis so two copies share
+                        #   one — see CONTAINER_CONTRACT in packages/di/src/container.ts
   schema/               # Schema-agnostic validation (Zod/Valibot/Yup/StdSchema)
   swagger/              # OpenAPI from decorators + declared response schemas
   db/                   # kick/db code-first database family — dialects ship as
