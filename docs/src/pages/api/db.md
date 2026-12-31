@@ -171,7 +171,7 @@ interface KickDbClient<DB = RegisteredDB> {
 }
 ```
 
-### `insertMany` / `upsert` / `findOrCreate`
+### `insertMany` / `upsert` / `findOrCreate` {since=8.1.0}
 
 ```ts
 // Split into as many statements as the dialect's bind-parameter cap needs, in one transaction
@@ -336,7 +336,7 @@ const encrypted = customType<string>({
 
 See [DB Extensions](../guide/db-extensions.md) for the full mapper signature.
 
-### `pgSchema(name)`
+### `pgSchema(name)` {since=7.2.0}
 
 Declare a PostgreSQL named schema and hang tables off it (`@forinda/kickjs-db/pg`).
 
@@ -414,7 +414,7 @@ When `signal` fires or `timeoutMs` passes, the promise rejects with `RelationalQ
 
 ## Plugins
 
-### `safeNullComparison()`
+### `safeNullComparison()` {since=5.7.0}
 
 `eb('col', '=', null)` compiles to `IS NULL` instead of the silently-false `= NULL`. Opt-in via `createDbClient({ plugins: [safeNullComparison()] })`. Use this one, not Kysely's `SafeNullComparisonPlugin`.
 
@@ -423,7 +423,7 @@ await db.selectFrom('users').where('deletedAt', '=', null).selectAll().execute()
 // → select * from "users" where "deletedAt" is null
 ```
 
-## Tenancy
+## Tenancy {since=8.1.0}
 
 `defineTenancy({ strategy, ... })` — `strategy` is `'column' | 'rls' | 'schema' | 'database'` — returns a `Tenancy` with `run(tenantId, fn)`, `bypass(fn, { reason })` and `current()`. Pass it to `createDbClient({ tenancy })`; mark the tenant column with `tenantKey(tenancy, column?)`. A query with no current tenant throws `TenantRequiredError`. `migrateTenants({ tenants, adapterFor, migrationsDir, concurrency?, stopOnError? })` migrates each tenant. Guide: [Tenancy](../guide/database/tenancy.md).
 

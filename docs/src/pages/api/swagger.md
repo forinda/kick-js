@@ -182,7 +182,7 @@ Mark an endpoint or controller as requiring Bearer token authentication.
 function ApiBearerAuth(name?: string): ClassDecorator & MethodDecorator // name defaults to 'BearerAuth'
 ```
 
-### ApiSecurity
+### ApiSecurity {since=5.3.0}
 
 Require a named security scheme on an endpoint or controller. Accepts a scheme
 name, a `{ name, scopes }` requirement, or a list of either.
@@ -197,7 +197,7 @@ A method-level requirement replaces the class-level one rather than adding to
 it. Reference a scheme declared in [`securitySchemes`](#swaggeradapter); only
 the literal name `BearerAuth` is auto-synthesised.
 
-### ApiPublic
+### ApiPublic {since=5.3.0}
 
 Mark a single method as public — it opts out of any class-level requirement.
 

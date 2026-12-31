@@ -129,7 +129,7 @@ All paths are relative to `basePath` (default `/_debug`) and all are token-guard
 | GET    | `/config`          | `{ config, origins }` — prefixed values, other declared vars redacted. Only mounted with `exposeConfig: true`.                     |
 | WS     | `/_bus`            | Event-bus WebSocket the dashboard subscribes to. Attached in `afterStart`; same token guard.                                       |
 
-## RequestLogEntry
+## RequestLogEntry {since=7.4.0}
 
 One row of `GET /requests`.
 

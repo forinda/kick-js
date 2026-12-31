@@ -207,7 +207,7 @@ controller you do not own, since a decorator has to be written on the class:
 routes: () => ({ path: '/webhooks', controller: WebhooksController, flags: ['auth.public'] })
 ```
 
-### defineModule
+### defineModule {since=5.5.0}
 
 ```typescript
 function defineModule<TConfig = Record<string, unknown>, TExtra = unknown>(
@@ -231,7 +231,7 @@ interface ModuleFactory<TConfig, TExtra = unknown> {
 
 Same shape as [`defineAdapter`](#defineadapter) and [`definePlugin`](#defineplugin), minus `.async()`: a module's `register()` and `routes()` run synchronously during bootstrap, so async config belongs in an adapter.
 
-### defineModules / ModuleRegistry
+### defineModules / ModuleRegistry {since=5.5.0}
 
 ```typescript
 function defineModules(...initial: AppModuleEntry[]): ModuleList
@@ -606,7 +606,7 @@ at [Route Flags](../guide/route-flags.md); this section is the reference.
 
 The framework declares **no flag names**. Every name below is one an app chose.
 
-### defineRouteFlag
+### defineRouteFlag {since=8.2.0}
 
 ```typescript
 function defineRouteFlag<const N extends RouteFlagName>(name: N): RouteFlag<RouteFlagValue<N, true>>
@@ -841,7 +841,7 @@ interface ValidationError {
 
 `HttpStatus` is a constant map of status codes (`HttpStatus.NOT_FOUND === 404`); `HttpStatusCode` is the union of its values.
 
-### ProblemException / Problems
+### ProblemException / Problems {since=5.13.0}
 
 RFC 9457 Problem Details. Throw a `ProblemException` and the error handler answers `application/problem+json`. Guide: [RFC 9457 — Problem Details](../guide/error-handling.md#rfc-9457-—-problem-details).
 
@@ -876,7 +876,7 @@ function defaultProblemTitle(status: number): string
 throw Problems.notFound({ detail: `No order ${id}` })
 ```
 
-### KickError
+### KickError {since=5.13.0}
 
 Structured framework error with a code, a cause and a fix hint. The message is the formatted block, so a thrown `KickError` reads well in a terminal. See [Framework errors with fix hints](../guide/error-handling.md#framework-errors-with-fix-hints).
 

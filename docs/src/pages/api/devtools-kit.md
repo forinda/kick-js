@@ -291,7 +291,7 @@ Bumped when a snapshot shape changes incompatibly; additive optional fields don'
 
 ## Jobs
 
-### JobInspector
+### JobInspector {since=7.1.0}
 
 Expose one from a `jobInspector()` method on an adapter or plugin and the Queues tab can browse and manage its jobs. `@forinda/kickjs-queue` implements it for BullMQ; any other runner can implement the same methods.
 
