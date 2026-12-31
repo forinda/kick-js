@@ -88,14 +88,14 @@ importers:
   docs:
     devDependencies:
       '@clarusjs/content':
-        specifier: 0.16.0
-        version: 0.16.0(clarusjs@0.35.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))
+        specifier: 0.19.2
+        version: 0.19.2(clarusjs@0.44.4(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))
       '@clarusjs/deploy':
-        specifier: 0.1.1
-        version: 0.1.1(clarusjs@0.35.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))
+        specifier: 0.6.3
+        version: 0.6.3(clarusjs@0.44.4(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))
       '@clarusjs/theme-docs':
-        specifier: 0.14.0
-        version: 0.14.0(clarusjs@0.35.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))
+        specifier: 0.20.1
+        version: 0.20.1(clarusjs@0.44.4(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))
       '@fontsource-variable/bricolage-grotesque':
         specifier: 5.3.2
         version: 5.3.2
@@ -106,8 +106,8 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       clarusjs:
-        specifier: 0.35.0
-        version: 0.35.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1))
+        specifier: 0.44.4
+        version: 0.44.4(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1))
       vite:
         specifier: ^8.4.5
         version: 8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)
@@ -1243,24 +1243,24 @@ packages:
     resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
     engines: {node: '>= 20.12.0'}
 
-  '@clarusjs/content@0.16.0':
-    resolution: {integrity: sha512-snFJslOF6IFoqforz2VxdFrCNArBfEIO7BIbpGSUXLNDKGJAc4tEzFhIALEdhZvAcxrKD5m0j2aFFsIKsn7okw==}
+  '@clarusjs/content@0.19.2':
+    resolution: {integrity: sha512-CmFs56AzhCM2J/ZqWHoR//6lqP3K+BQ0f+efXaURZtLb3rJBvhmZvCW8DtQNFHTyg1KM5qkDBFT5pp2VI977pg==}
     engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
     peerDependencies:
-      clarusjs: ^0.35.0
+      clarusjs: ^0.44.1
 
-  '@clarusjs/deploy@0.1.1':
-    resolution: {integrity: sha512-90S9cIIsvYDezxhLDPcVigDaBmsLpACBymk2+hbOID08zHZ03mZPwX7/4OXLqX8EdDpVOp3Yrvqf+FR2NucTmA==}
+  '@clarusjs/deploy@0.6.3':
+    resolution: {integrity: sha512-9yrH8ITKnJi+YWWEOLWkAnTvRBSdJ0z0+o4qV7uBhvaVpc5bvYvOP0VChk2qOZtUTubt5W+3/ASdnxdub35iVg==}
     engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
     peerDependencies:
-      clarusjs: ^0.35.0
+      clarusjs: ^0.44.1
 
-  '@clarusjs/theme-docs@0.14.0':
-    resolution: {integrity: sha512-fcNAm6eQw7YtNkXslAF9G9yh85EXgctP8WDbzxz0fA7nSfzv67wS8k+v32vQKGa6XPr7x2DWgYh2v7eaEobJZA==}
+  '@clarusjs/theme-docs@0.20.1':
+    resolution: {integrity: sha512-nlqUXCE9//WB2gDQXGywZwrCwM8oJ7Fb2Y8s5AHXtmYyi5mHr/plL9R0bbtc0RiF1WTOLq4sF9XV9frSXuPTzQ==}
     engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
-      clarusjs: ^0.35.0
+      clarusjs: ^0.44.1
       mermaid: '>=11'
     peerDependenciesMeta:
       mermaid:
@@ -3971,12 +3971,15 @@ packages:
   chownr@1.1.4:
     resolution: {integrity: sha512-jJ0bqzaylmJtVnNgzTeSOs8DPavpbYgEr/b0YL8/2GO3xJEhInFmhKMUnEJQjZumK7KXGFhUy89PrsJWlakBVg==}
 
-  clarusjs@0.35.0:
-    resolution: {integrity: sha512-E5KPnyRHW9PzREIhG5RnQURz+uR44C9bNM1G7hQWvb1d3oEdvkeDCH08m1pdifnByBMKKBCzIJrzOPNX6dC6VQ==}
+  clarusjs@0.44.4:
+    resolution: {integrity: sha512-LbZ7VwLZkUj7iw4xdNnSpeAgHbUzFdl/Sl0ZLs5NB5F5jM1yA7GRP2KZYlQ9acMIm/Pn6inM4y4WWLy8Qx2ILg==}
     engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
       vite: ^8.0.0
+    peerDependenciesMeta:
+      vite:
+        optional: true
 
   cli-table3@0.6.5:
     resolution: {integrity: sha512-+W/5efTR7y5HRD7gACw9yQjqMVvEMLBHmboM/kPWam+H+Hmyrgjh6YncVKK122YZkXrLudzTuAukUw9FnMf7IQ==}
@@ -4942,6 +4945,15 @@ packages:
 
   manage-path@2.0.0:
     resolution: {integrity: sha512-NJhyB+PJYTpxhxZJ3lecIGgh4kwIY2RAh44XvAz9UlqthlQwtPBf62uBVR8XaD8CRuSjQ6TnZH2lNJkbLPZM2A==}
+
+  markdown-it-deflist@4.0.1:
+    resolution: {integrity: sha512-Dn+ckqPdv8lIw54pBJwQ2HS2SlSTzBfVEc3mFXwwvfS+zpO0Arz7sqjNefQFWNfD+QHtKNmxVNgGtgew75excg==}
+
+  markdown-it-footnote@4.2.0:
+    resolution: {integrity: sha512-2Tc0V5GZH8zee/jbSBDYVhGpaLzpU2YEjA6+FnRRV4uSmTphiJxRB7WyTPPqIpSqCVVA52/3XsBx2S7ZdPfEqQ==}
+
+  markdown-it-mark@4.0.0:
+    resolution: {integrity: sha512-YLhzaOsU9THO/cal0lUjfMjrqSMPjjyjChYM7oyj4DnyaXEzA8gnW6cVJeyCrCVeyesrY2PlEdUYJSPFYL4Nkg==}
 
   markdown-it@15.2.1:
     resolution: {integrity: sha512-PCYTS+RkUhupN3irJZ6xM2abuE0cBdG+Ppyxf+UTOd6t5m4zCS+iBcy2tkOSPmSxcpYRR7VvdIKP1HIf23GbrQ==}
@@ -6788,23 +6800,26 @@ snapshots:
       fast-wrap-ansi: 0.2.2
       sisteransi: 2.0.0
 
-  '@clarusjs/content@0.16.0(clarusjs@0.35.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))':
+  '@clarusjs/content@0.19.2(clarusjs@0.44.4(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))':
     dependencies:
       '@shikijs/transformers': 4.8.2
-      clarusjs: 0.35.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1))
+      clarusjs: 0.44.4(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1))
       markdown-it: 15.2.1
+      markdown-it-deflist: 4.0.1
+      markdown-it-footnote: 4.2.0
+      markdown-it-mark: 4.0.0
       shiki: 4.8.2
       yaml: 2.9.1
     transitivePeerDependencies:
       - colorjs.io
 
-  '@clarusjs/deploy@0.1.1(clarusjs@0.35.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))':
+  '@clarusjs/deploy@0.6.3(clarusjs@0.44.4(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))':
     dependencies:
-      clarusjs: 0.35.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1))
+      clarusjs: 0.44.4(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1))
 
-  '@clarusjs/theme-docs@0.14.0(clarusjs@0.35.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))':
+  '@clarusjs/theme-docs@0.20.1(clarusjs@0.44.4(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)))':
     dependencies:
-      clarusjs: 0.35.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1))
+      clarusjs: 0.44.4(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1))
 
   '@cloudflare/workerd-darwin-64@1.20260730.1':
     optional: true
@@ -8991,11 +9006,12 @@ snapshots:
 
   chownr@1.1.4: {}
 
-  clarusjs@0.35.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)):
+  clarusjs@0.44.4(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)):
     dependencies:
       '@sveltejs/acorn-typescript': 1.0.13(acorn@8.19.2)
       acorn: 8.19.2
       commander: 15.1.0
+    optionalDependencies:
       vite: 8.4.5(@types/node@26.6.12)(esbuild@0.27.4)(jiti@2.7.0)(tsx@4.21.0)(yaml@2.9.1)
 
   cli-table3@0.6.5:
@@ -10024,6 +10040,12 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   manage-path@2.0.0: {}
+
+  markdown-it-deflist@4.0.1: {}
+
+  markdown-it-footnote@4.2.0: {}
+
+  markdown-it-mark@4.0.0: {}
 
   markdown-it@15.2.1:
     dependencies:

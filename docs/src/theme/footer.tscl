@@ -3,8 +3,9 @@
   copyright lines from the VitePress site, with their links.
 --}}
 <script lang="ts">
-  import type { ThemeConfig } from '@clarusjs/theme-docs/nav.ts'
-  const props = defProps<{ config: ThemeConfig }>()
+  // No props: the theme passes its config to this slot, but nothing here reads
+  // it, and declaring it made the component an island that serialized the whole
+  // config (37 KB of pages and nav) into every built page.
   const year = new Date().getFullYear()
 </script>
 
