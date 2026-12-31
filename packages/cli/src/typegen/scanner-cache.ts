@@ -35,7 +35,12 @@ import type { FileExtract } from './scanner'
 // the join phase spreads it — every upgraded project with a warm cache hit
 // `routeFlags is not iterable` on the first typegen until the cache was
 // deleted by hand.
-const CACHE_VERSION = 3
+// v4: `ModuleMount` gained `scope` (forinda/kick-js#1231). A v3 entry's
+// mounts have none, and an absent scope reads as the default one — so an
+// upgraded project with a warm cache would keep emitting the pre-fix maps,
+// with the false cross-scope duplicate warnings intact, until something
+// else happened to invalidate the entry.
+const CACHE_VERSION = 4
 
 /** The array-valued keys every `FileExtract` must carry. */
 const EXTRACT_ARRAY_KEYS = [

@@ -5,6 +5,7 @@ frontend calls your API with **full autocomplete and inferred response types**,
 generated from the backend's own handlers — no duplicated interfaces, no drift.
 
 ::: code-group pm
+
 ```sh [pnpm]
 pnpm add @forinda/kickjs-client
 ```
@@ -20,6 +21,7 @@ yarn add @forinda/kickjs-client
 ```sh [bun]
 bun add @forinda/kickjs-client
 ```
+
 :::
 
 `kick typegen` emits a global `KickApi` alias for `KickRoutes.Api` — use
@@ -131,6 +133,38 @@ dates), the runtime types will be richer than the map claims.
 
 `KickRoutes.Api` keys are **module-mount relative** (`'GET /tasks/:id'`); the
 bootstrap-level prefix and version (default `/api/v1`) go in `baseUrl`.
+
+### Routes mounted outside the API base
+
+A mount can step outside that base — `prefix: false` drops `apiPrefix`,
+`version: false` drops the `/v{n}` segment, and `version: 2` overrides it.
+Those routes are **not** in `KickRoutes.Api`, because `baseUrl` does not point
+at them. Each base gets its own map instead, keyed the same mount-relative way:
+
+| Mount                                               | Runtime base | Map                         |
+| --------------------------------------------------- | ------------ | --------------------------- |
+| `{ path: '/tasks' }`                                | `/api/v1`    | `KickRoutes.Api`            |
+| `{ path: '/tasks', version: false }`                | `/api`       | `KickRoutes.ApiUnversioned` |
+| `{ path: '/tasks', prefix: false }`                 | `/v1`        | `KickRoutes.RootVersioned`  |
+| `{ path: '/tasks', prefix: false, version: false }` | `/`          | `KickRoutes.Root`           |
+| `{ path: '/tasks', version: 2 }`                    | `/api/v2`    | `KickRoutes.ApiV2`          |
+
+```ts
+// a page mounted at the site root, typed off its own map
+type MemesPage = Ctx<KickRoutes.Root['GET /memes']>
+```
+
+Give each map its own client when you call them from the frontend — one
+`baseUrl` per base:
+
+```ts
+const api = createClient<KickRoutes.Api>({ baseUrl: '/api/v1' })
+const root = createClient<KickRoutes.Root>({ baseUrl: '' })
+```
+
+`kickRpc` covers `KickRoutes.Api` only, for the same reason: `createRpc` builds
+its URLs off one `baseUrl`. `ctx.urlFor('Controller.method')` covers every
+scope — it resolves against the real mount at runtime.
 
 ## RPC-style calls
 

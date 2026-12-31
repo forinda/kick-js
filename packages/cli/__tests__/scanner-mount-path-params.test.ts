@@ -43,7 +43,11 @@ describe('forinda/kick-js#235 §3 — extractModuleMounts', () => {
     `
     const mounts = extractModuleMounts(source)
     expect(mounts).toEqual([
-      { controller: 'ExtensionsController', mountPath: '/control/orgs/:id/extensions' },
+      {
+        controller: 'ExtensionsController',
+        mountPath: '/control/orgs/:id/extensions',
+        scope: 'api',
+      },
     ])
   })
 
@@ -60,8 +64,8 @@ describe('forinda/kick-js#235 §3 — extractModuleMounts', () => {
     `
     const mounts = extractModuleMounts(source)
     expect(mounts).toEqual([
-      { controller: 'OrgsV1Controller', mountPath: '/v1/orgs/:id' },
-      { controller: 'OrgsV2Controller', mountPath: '/v2/orgs/:id' },
+      { controller: 'OrgsV1Controller', mountPath: '/v1/orgs/:id', scope: 'api' },
+      { controller: 'OrgsV2Controller', mountPath: '/v2/orgs/:id', scope: 'api' },
     ])
   })
 

@@ -39,6 +39,7 @@ import {
   type ModuleMount,
   type SchemaRef,
 } from './scanner'
+import { DEFAULT_MOUNT_SCOPE, mountScopeOf, type MountScope } from './mount-scope'
 
 // scanner.ts ⇄ extract-ast.ts is an import cycle (scanner calls
 // extractFileAst; we need its DECORATOR_NAMES). Type imports are erased,
@@ -928,10 +929,85 @@ function collectMounts(fn: Node, out: ModuleMount[]): void {
       if (id && /^[A-Z]/.test(id)) controllers.push(id)
     }
   })
+  const scopes = collectMountScopes(fn)
   const n = Math.min(paths.length, controllers.length)
   for (let i = 0; i < n; i++) {
-    out.push({ controller: controllers[i], mountPath: paths[i] })
+    out.push({
+      controller: controllers[i],
+      mountPath: paths[i],
+      scope: scopeForMount(scopes, controllers[i], i),
+    })
   }
+}
+
+/** One mount literal's controller and the base it declares. */
+interface MountScopeEntry {
+  controller: string
+  scope: MountScope
+}
+
+/**
+ * The scope of the i-th mount. The entries come from the same traversal
+ * order as `controllers`, so the i-th normally lines up; a body the walk
+ * reads in another order falls back to the first entry naming that
+ * controller, and an unreadable one to the default base.
+ */
+function scopeForMount(entries: MountScopeEntry[], controller: string, index: number): MountScope {
+  const positional = entries[index]
+  if (positional && positional.controller === controller) return positional.scope
+  return entries.find((entry) => entry.controller === controller)?.scope ?? DEFAULT_MOUNT_SCOPE
+}
+
+/**
+ * Every mount literal's `{ controller, scope }` from a routes() body, in
+ * order (forinda/kick-js#1231). The zip above pairs path with controller
+ * positionally; `prefix` / `version` cannot join that zip, because a mount
+ * that omits them would shift every later entry's flags onto the wrong
+ * mount. They are read off the object literal that declares the controller
+ * instead, so an omission costs nothing.
+ *
+ * One entry per mount, not per controller: a controller mounted twice —
+ * once outside the API base, once under it — has a scope per mount, and
+ * collapsing them moved its API routes out of `KickRoutes.Api`.
+ */
+function collectMountScopes(fn: Node): MountScopeEntry[] {
+  const entries: MountScopeEntry[] = []
+  walk(fn.body, (node) => {
+    if (node.type !== 'ObjectExpression') return
+    let controller: string | null = null
+    let prefixDropped = false
+    let version: number | false | undefined
+    for (const prop of (node as { properties?: Node[] }).properties ?? []) {
+      if (prop.type !== 'Property') continue
+      const key = identifierName(prop.key)
+      if (key === 'controller') {
+        const id = identifierName(prop.value)
+        if (id && /^[A-Z]/.test(id)) controller = id
+      } else if (key === 'prefix') {
+        if (literalValue(prop.value) === false) prefixDropped = true
+      } else if (key === 'version') {
+        const value = literalValue(prop.value)
+        if (value === false || typeof value === 'number') version = value
+      }
+    }
+    if (controller === null) return
+    entries.push({
+      controller,
+      scope: mountScopeOf({
+        ...(prefixDropped ? { prefix: false as const } : {}),
+        ...(version === undefined ? {} : { version }),
+      }),
+    })
+  })
+  return entries
+}
+
+/** A boolean or numeric literal's value; `undefined` for anything else. */
+function literalValue(node: unknown): boolean | number | undefined {
+  const n = node as { type?: string; value?: unknown } | null
+  if (!n || n.type !== 'Literal') return undefined
+  if (typeof n.value === 'boolean' || typeof n.value === 'number') return n.value
+  return undefined
 }
 
 /**

@@ -30,6 +30,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { ScanCache } from './scanner-cache'
 import { extractFileAst } from './extract-ast'
+import { DEFAULT_MOUNT_SCOPE, mountScopeOf, type MountScope } from './mount-scope'
 
 /** Decorators that mark a class as DI-managed */
 export const DECORATOR_NAMES = [
@@ -113,6 +114,15 @@ export interface DiscoveredRoute {
    * against real URLs. Optional for old fixtures; falls back to `path`.
    */
   mountedPath?: string
+  /**
+   * The bootstrap-level base this route's mount hangs off, declared by the
+   * mount's `prefix` / `version` fields (forinda/kick-js#1231). `mountedPath`
+   * leaves that base out, so two routes under DIFFERENT bases can share a
+   * mounted path while never colliding at runtime — the flat route maps are
+   * keyed per scope for exactly that reason. Optional for old fixtures;
+   * absent means the default `{apiPrefix}/v{defaultVersion}` base.
+   */
+  mountScope?: MountScope
   /**
    * Every decorator applied to this route's method or its controller
    * class, minus the HTTP verb decorators. Unclassified on purpose — the
@@ -573,6 +583,17 @@ const PATH_FIELD_REGEX = /\bpath\s*:\s*['"`]([^'"`]*)['"`]/g
 /** Match `controller: SomeController` (bare identifier only). */
 const CONTROLLER_FIELD_REGEX = /\bcontroller\s*:\s*([A-Z]\w*)\b/g
 
+/** Match `prefix: false` on a mount — the only accepted value. */
+const PREFIX_FIELD_REGEX = /\bprefix\s*:\s*false\b/
+
+/**
+ * Match `version: false` or a numeric `version: 2` on a mount. Decimals and
+ * a leading sign are matched too: `version` is typed `number | false`, and a
+ * partial match (`1` out of `1.5`) would file the mount under another
+ * version's base.
+ */
+const VERSION_FIELD_REGEX = /\bversion\s*:\s*(false|-?\d+(?:\.\d+)?)/
+
 /**
  * Match the start of an `import.meta.glob(...)` call. The first arg
  * (string or string array) gets parsed forward via balanced-paren
@@ -664,6 +685,12 @@ export function fileMatchesAnyGlob(
 export interface ModuleMount {
   controller: string
   mountPath: string
+  /**
+   * The bootstrap-level base this mount hangs off, from its `prefix` /
+   * `version` fields. Optional so old fixtures stay valid; absent means
+   * the default `{apiPrefix}/v{defaultVersion}` base.
+   */
+  scope?: MountScope
 }
 
 /**
@@ -698,19 +725,134 @@ export function extractModuleMounts(source: string): ModuleMount[] {
       paths.push(p[1] ?? '')
     }
 
-    const controllers: string[] = []
+    const controllers: Array<{ name: string; index: number }> = []
     CONTROLLER_FIELD_REGEX.lastIndex = 0
     let c: RegExpExecArray | null
     while ((c = CONTROLLER_FIELD_REGEX.exec(body)) !== null) {
-      controllers.push(c[1] as string)
+      controllers.push({ name: c[1] as string, index: c.index })
     }
 
     // Zip — if counts mismatch, take the shorter of the two so we
     // never assign a wrong controller to a path.
     const n = Math.min(paths.length, controllers.length)
     for (let i = 0; i < n; i++) {
-      out.push({ controller: controllers[i] as string, mountPath: paths[i] as string })
+      const entry = controllers[i] as { name: string; index: number }
+      out.push({
+        controller: entry.name,
+        mountPath: paths[i] as string,
+        // Read `prefix` / `version` off the SAME object literal the
+        // controller sits in, not off the whole body — a multi-mount
+        // module can root one entry and version another.
+        scope: scopeOfEnclosingMount(body, entry.index),
+      })
     }
+  }
+  return out
+}
+
+/**
+ * The scope declared by the `{ ... }` mount literal that encloses `index`
+ * (a `controller:` match inside a `routes()` body). Falls back to the
+ * default scope when the literal can't be delimited — same posture as the
+ * rest of this regex path: no match means pre-fix behaviour, never a guess.
+ */
+function scopeOfEnclosingMount(body: string, index: number): MountScope {
+  const literal = enclosingObjectLiteral(body, index)
+  if (!literal) return DEFAULT_MOUNT_SCOPE
+  const versionMatch = VERSION_FIELD_REGEX.exec(literal)
+  const version =
+    versionMatch === null
+      ? undefined
+      : versionMatch[1] === 'false'
+        ? (false as const)
+        : Number(versionMatch[1])
+  return mountScopeOf({
+    ...(PREFIX_FIELD_REGEX.test(literal) ? { prefix: false as const } : {}),
+    ...(version === undefined ? {} : { version }),
+  })
+}
+
+/**
+ * The body of the innermost `{ ... }` enclosing `index`, with nested
+ * braces and their contents stripped. Stripping keeps a nested
+ * `flags: { ... }` or an inline router factory from contributing a
+ * `prefix:` / `version:` field that belongs to something else.
+ */
+function enclosingObjectLiteral(body: string, index: number): string {
+  let depth = 0
+  let start = -1
+  for (let i = index; i >= 0; i--) {
+    const ch = body[i]
+    if (ch === '}') depth++
+    else if (ch === '{') {
+      if (depth === 0) {
+        start = i
+        break
+      }
+      depth--
+    }
+  }
+  if (start < 0) return ''
+  const end = findBalancedBrace(body, start)
+  if (end < 0) return ''
+  const inner = stripComments(body.slice(start + 1, end))
+  let out = ''
+  let nested = 0
+  for (const ch of inner) {
+    if (ch === '{') {
+      nested++
+      continue
+    }
+    if (ch === '}') {
+      if (nested > 0) nested--
+      continue
+    }
+    if (nested === 0) out += ch
+  }
+  return out
+}
+
+/**
+ * Drop `//` and block comments, leaving string literals alone. A mount's
+ * options are read by regex, so a commented-out `prefix: false` would
+ * otherwise move the route to another scope — out of `KickRoutes.Api` and
+ * `kickRpc` — on the strength of a line that does not run. Quotes are
+ * tracked because a path may legitimately contain `//`.
+ */
+function stripComments(text: string): string {
+  let out = ''
+  let quote: string | null = null
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i] as string
+    if (quote !== null) {
+      out += ch
+      if (ch === '\\') {
+        // Keep the escaped character with its backslash, whatever it is.
+        i++
+        if (i < text.length) out += text[i]
+      } else if (ch === quote) {
+        quote = null
+      }
+      continue
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch
+      out += ch
+      continue
+    }
+    if (ch === '/' && text[i + 1] === '/') {
+      const newline = text.indexOf('\n', i)
+      if (newline < 0) break
+      i = newline - 1
+      continue
+    }
+    if (ch === '/' && text[i + 1] === '*') {
+      const close = text.indexOf('*/', i + 2)
+      if (close < 0) break
+      i = close + 1
+      continue
+    }
+    out += ch
   }
   return out
 }
@@ -1006,6 +1148,7 @@ export function extractRoutesFromSource(
   cwd: string,
   classesInFile: DiscoveredClass[],
   mountPathByController: ReadonlyMap<string, string> = new Map(),
+  mountScopeByController: ReadonlyMap<string, MountScope> = new Map(),
 ): DiscoveredRoute[] {
   const out: DiscoveredRoute[] = []
   if (classesInFile.length === 0) return out
@@ -1085,6 +1228,13 @@ export function extractRoutesFromSource(
         relativePath: relPath,
         controllerIsDefaultExport: cls.isDefault,
         mountedPath: fullPath,
+        // Only when a mount is known here. The AST extractor runs with no
+        // mount map at all (joinExtracts applies mounts across files), and
+        // the two extractors are held to parity by extract-ast.test.ts — so
+        // an unknown scope stays absent rather than defaulting.
+        ...(mountScopeByController.has(cls.className)
+          ? { mountScope: mountScopeByController.get(cls.className) as MountScope }
+          : {}),
       })
     }
   }
@@ -1908,11 +2058,30 @@ function joinExtracts(files: string[], extracts: (FileExtract | null)[]): Omit<S
   // `params:` on every method. First mount wins on duplicates (rare
   // multi-mount controllers — typically share the prefix shape).
   const mountPathByController = new Map<string, string>()
+  // forinda/kick-js#1231 — and the base that mount hangs off, so the flat
+  // route maps can be keyed per scope.
+  //
+  // NOT first-mount-wins, unlike the path above: a controller mounted twice,
+  // once at the API base and once outside it, exists at both at runtime, and
+  // one scope per controller has to pick one. Picking the first would move
+  // its default-scope routes out of `KickRoutes.Api` and `kickRpc`, where
+  // they were before this field existed and where the typed client's
+  // `baseUrl` does reach them. So the default scope wins whenever any mount
+  // declares it. (The mount PATH collapses first-wins regardless — that
+  // predates this change; a multi-mount controller has always been emitted
+  // under its first mount's path.)
+  const mountScopeByController = new Map<string, MountScope>()
   for (const extract of extracts) {
     if (!extract) continue
-    for (const { controller, mountPath } of extract.moduleMounts) {
-      if (!mountPathByController.has(controller)) {
-        mountPathByController.set(controller, mountPath)
+    for (const { controller, mountPath, scope } of extract.moduleMounts) {
+      if (!mountPathByController.has(controller)) mountPathByController.set(controller, mountPath)
+      const declared = scope ?? DEFAULT_MOUNT_SCOPE
+      const known = mountScopeByController.get(controller)
+      if (
+        known === undefined ||
+        (known !== DEFAULT_MOUNT_SCOPE && declared === DEFAULT_MOUNT_SCOPE)
+      ) {
+        mountScopeByController.set(controller, declared)
       }
     }
   }
@@ -1936,11 +2105,17 @@ function joinExtracts(files: string[], extracts: (FileExtract | null)[]): Omit<S
     // their pathParams currently carry own-path params only.
     for (const route of extract.routes) {
       const mountPath = mountPathByController.get(route.controller)
+      const mountScope = mountScopeByController.get(route.controller) ?? DEFAULT_MOUNT_SCOPE
       if (mountPath) {
         const fullPath = joinMountPath(mountPath, route.path)
-        routes.push({ ...route, pathParams: extractPathParams(fullPath), mountedPath: fullPath })
+        routes.push({
+          ...route,
+          pathParams: extractPathParams(fullPath),
+          mountedPath: fullPath,
+          mountScope,
+        })
       } else {
-        routes.push({ ...route, mountedPath: route.mountedPath ?? route.path })
+        routes.push({ ...route, mountedPath: route.mountedPath ?? route.path, mountScope })
       }
     }
   }
