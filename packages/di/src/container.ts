@@ -18,6 +18,7 @@ import {
   getMethodMetaOrUndefined,
 } from './metadata'
 import { isInjectionToken, type InjectionToken } from './token'
+import { diHooks, diState } from './shared-state'
 
 /** Internal registration entry that tracks how a dependency should be resolved */
 interface Registration {
@@ -132,6 +133,20 @@ interface PersistentStore {
   resolvedInstances: Map<string, any>
 }
 
+/**
+ * The process-wide container lives in `shared-state.ts`, on `globalThis`,
+ * together with the hooks below and the decorator registry — see that module
+ * for why all three travel together (forinda/kick-js#1230).
+ */
+function readGlobalContainer(): Container | undefined {
+  return (diState().container as Container | null) ?? undefined
+}
+
+/** Publish `container` as the process-wide one. */
+function writeGlobalContainer(container: Container): void {
+  diState().container = container
+}
+
 function getPersistentStore(): PersistentStore {
   if (!(globalThis as any).__kickjs_persistent) {
     ;(globalThis as any).__kickjs_persistent = {
@@ -172,24 +187,12 @@ export type PropertyInjector = (config: any, prop: string) => () => unknown
  * The container's process-wide hooks, set through `Container.set*`. Kept out
  * of the class so they're not part of its public shape.
  */
-const hooks = {
-  logger: defaultLogger as DiLogger,
-  errorFactory: diError as ErrorFactory,
-  envResolver: null as EnvResolver | null,
-  requestStoreProvider: null as RequestStoreProvider | null,
-  propertyInjectors: new Map<string, PropertyInjector>(),
-  /** The decorators module's: flush registrations queued before the container existed. */
-  onReady: null as ((container: Container) => void) | null,
-  /** The decorators module's: re-target and re-seed after a reset. */
-  onReset: null as ((container: Container) => void) | null,
-  /**
-   * The decorators module's: seed a NEWLY CREATED container with the decorator
-   * registrations, without adopting it as the global one. `onReset` does both;
-   * an isolated container must only have the first half, or it would capture
-   * every subsequent decorator registration in the process.
-   */
-  onCreate: null as ((container: Container) => void) | null,
-}
+// The container's runtime hooks: shared with every copy of this package on
+// the same contract, so a copy that adopts another's container configures
+// the container it actually resolves through. A module-local object left
+// `setRequestStoreProvider` writing where the adopted container never reads,
+// and REQUEST-scoped resolution threw KICK002 on a configured app.
+const hooks = diHooks()
 
 /**
  * Wire the decorators module into the container's lifecycle. Package-internal:
@@ -218,7 +221,17 @@ export function installDecoratorHooks(decoratorHooks: {
  * @see https://kickjs.app/guide/dependency-injection
  */
 export class Container {
-  private static instance: Container
+  /**
+   * The process-wide container. Backed by a `globalThis` slot rather than a
+   * class field so two installed copies of this package share one — see
+   * {@link SHARED_CONTAINER_KEY}.
+   */
+  private static get instance(): Container | undefined {
+    return readGlobalContainer()
+  }
+  private static set instance(container: Container) {
+    writeGlobalContainer(container)
+  }
   private registrations = new Map<any, Registration>()
   /**
    * Bindings from {@link registerFallback}, kept apart from `registrations`
@@ -320,17 +333,19 @@ export class Container {
   }
 
   static getInstance(): Container {
-    if (!Container.instance) {
-      Container.instance = new Container()
-      Container.instance.isGlobal = true
+    let container = Container.instance
+    if (!container) {
+      container = new Container()
+      container.isGlobal = true
+      Container.instance = container
     }
     // Flush any decorator registrations that queued before the container existed
     if (hooks.onReady) {
       const onReady = hooks.onReady
       hooks.onReady = null
-      onReady(Container.instance)
+      onReady(container)
     }
-    return Container.instance
+    return container
   }
 
   /**
@@ -339,18 +354,19 @@ export class Container {
    * so they survive both reset() and Vite module re-evaluation.
    */
   static reset(): void {
-    Container.instance = new Container()
-    Container.instance.isGlobal = true
+    const fresh = new Container()
+    fresh.isGlobal = true
+    Container.instance = fresh
     // Notify decorators so they update their container reference
-    hooks.onReset?.(Container.instance)
+    hooks.onReset?.(fresh)
     // Replay persistent registrations from globalThis store
     const store = getPersistentStore()
     for (const { token, factory, scope } of store.factories) {
-      if (!Container.instance.has(token)) {
+      if (!fresh.has(token)) {
         // Check if we have a previously resolved instance for this token
         const name = tokenName(token)
         const existing = store.resolvedInstances.get(name)
-        Container.instance.registrations.set(
+        fresh.registrations.set(
           token,
           createReg({
             target: Object as any,
@@ -365,8 +381,8 @@ export class Container {
       }
     }
     for (const { token, instance } of store.instances) {
-      if (!Container.instance.has(token)) {
-        Container.instance.registrations.set(
+      if (!fresh.has(token)) {
+        fresh.registrations.set(
           token,
           createReg({
             target: instance.constructor,
