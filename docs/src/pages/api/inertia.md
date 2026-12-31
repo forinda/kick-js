@@ -259,7 +259,7 @@ Pass to `bootstrap({ onNotFound })`. A browser or Inertia request for an unknown
 function inertiaNotFound(): NotFoundHandler
 ```
 
-### precognitive
+### precognitive {since=0.2.0}
 
 Middleware for live validation with `useForm().validate()` (Laravel Precognition). A precognitive request runs the route's validation and stops before the handler.
 

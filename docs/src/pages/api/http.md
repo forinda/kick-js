@@ -95,7 +95,7 @@ async function bootstrap(options: ApplicationOptions): Promise<Application>
 
 It resolves to the started `Application`, so `const app = await bootstrap({ ... })` is the normal call.
 
-## createHandler
+## createHandler {since=8.5.0}
 
 The app as a request handler with no listening server of its own — Netlify Functions, Vercel Functions, any serverless or embedding host.
 
@@ -388,7 +388,7 @@ interface CorsOptions {
 }
 ```
 
-### allowedHosts
+### allowedHosts {since=10.2.0}
 
 ```typescript
 function allowedHosts(options: string[] | AllowedHostsOptions): RequestHandler
@@ -402,7 +402,7 @@ interface AllowedHostsOptions {
 
 Usually configured with `bootstrap({ security: { allowedHosts: [...] } })`, which also exempts the health probes.
 
-### breachPadding
+### breachPadding {since=10.2.0}
 
 ```typescript
 function breachPadding(options?: { maxBytes?: number }): RequestHandler // default 100

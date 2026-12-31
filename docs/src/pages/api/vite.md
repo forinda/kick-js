@@ -82,7 +82,7 @@ The array is made of focused sub-plugins:
 
 **HMR.** Changes under the project source are batched over 150 ms. For each batch the plugin calls `container.invalidate(token)` for every affected `@Service` / `@Controller` / `@Repository` / `@Injectable` / `@Component` class (and its dependents) and notes `defineAdapter` / `definePlugin` / `defineContextDecorator` entries, invalidates the virtual app so the next load re-imports fresh code, re-warms the app, and sends a `kickjs:hmr` custom event (`{ tokens, timestamp }`) that DevTools and Swagger UI listen for. Files with no tracked token still trigger the reload, labelled by basename. Guide: [HMR](../guide/hmr.md).
 
-## kickjsTypegenPlugin
+## kickjsTypegenPlugin {since=6.1.0}
 
 Included in `kickjsVitePlugin()`; exported for custom compositions. Serve-only.
 

@@ -142,7 +142,7 @@ registerAdapter({
 
 See [Registering a custom adapter](../guide/schema.md#registering-a-custom-adapter) for a complete example.
 
-### buildRouteTool
+### buildRouteTool {since=0.2.0}
 
 Build one tool input schema (MCP, LLM function calling) from a route, and the mapping from tool arguments back to a request. Used by `@forinda/kickjs-mcp` and `@forinda/kickjs-ai`.
 

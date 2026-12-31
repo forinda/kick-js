@@ -176,7 +176,7 @@ interface KickCliPluginContext {
 
 Duplicate plugin, command, typegen or generator names throw `KickPluginConflictError` before any command runs. Guide: [CLI Plugins](../guide/cli-plugins.md).
 
-### defineTypegen
+### defineTypegen {since=5.7.0}
 
 ```typescript
 function defineTypegen(spec: TypegenPlugin): TypegenPlugin
@@ -231,7 +231,7 @@ interface DoctorExtension {
 
 Plug them in through `doctor` in `kick.config.ts`. Guide: [kick doctor](../guide/cli-commands.md#kick-doctor).
 
-## createTypegenDevWatcher
+## createTypegenDevWatcher {since=6.1.0}
 
 The typegen-on-save engine `kick dev` uses; [`@forinda/kickjs-vite`](./vite.md) consumes it so a plain `vite` boot gets the same watcher.
 

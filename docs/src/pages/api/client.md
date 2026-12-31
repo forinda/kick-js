@@ -145,7 +145,7 @@ const api = createTestClient<KickRoutes.Api>(app)
 expect(await api.get('/tasks/:id', { params: { id: '1' } })).toEqual({ id: '1', title: 'Ship' })
 ```
 
-## createRpc
+## createRpc {since=0.3.0}
 
 tRPC-style calls over a client, using the `kickRpc` manifest that `kick typegen` emits (`controller.method → 'VERB /path'`). Each call delegates to the matching verb, so headers, errors and query handling are the same.
 

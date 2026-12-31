@@ -48,6 +48,10 @@ const section = (key: string, title: string, start: string, groups: VpItem[]): S
 export const theme: ThemeConfig = {
   brand: { text: 'KickJS', logo: '/logo.svg' },
   siteUrl: 'https://kickjs.app',
+  // The plugin's `site.image`, repeated here so each page's TechArticle JSON-LD
+  // carries it: the theme reads the picture from the theme config, not from the
+  // plugin's.
+  image: '/og-image.png',
   sections: [
     section('guide', 'Guide', '/guide/getting-started', sharedSidebar['/guide/']),
     section('api', 'API', '/api/kickjs', sharedSidebar['/api/']),

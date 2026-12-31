@@ -53,7 +53,7 @@ interface TestClient {
 
 Each method returns a supertest `Test` (typed as the exported `TestRequest`, since supertest is an optional peer). `as()` and `withHeaders()` return a new client and leave the original unchanged; one scoped from a `cookies: true` client shares its cookie jar. Guide: [The request client](../guide/testing/http.md#the-request-client).
 
-## useTestApp
+## useTestApp {since=8.1.0}
 
 From `@forinda/kickjs-testing/vitest`. Registers the Vitest hooks that build the app before a file's tests and shut it down after.
 
@@ -72,7 +72,7 @@ function useTestApp(
 }
 ```
 
-## onTestReset / resetTestState
+## onTestReset / resetTestState {since=8.1.0}
 
 ```typescript
 function onTestReset(reset: () => unknown): () => void // returns an unregister function
@@ -273,7 +273,7 @@ Errors thrown by `resolve()` propagate so tests can `await expect(...).rejects.t
 
 See [Context Decorators](../guide/context-decorators.md) for the full pipeline reference.
 
-## startService / startContainer
+## startService / startContainer {since=8.3.0}
 
 Start a real backing service in Docker through [Testcontainers](https://node.testcontainers.org/) and get back how to reach it. Needs Docker and the optional `testcontainers` peer (`pnpm add -D testcontainers`); without it the call throws with that install hint.
 
