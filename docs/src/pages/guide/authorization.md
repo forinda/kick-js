@@ -8,7 +8,7 @@ The framework ships **no roles system and no policy engine**. `@Roles`, `@Policy
 [`task-mongoose-api`](https://github.com/forinda/kickjs-examples-archive/tree/main/task-mongoose-api): workspace membership checked on every resource route, route flags and role checks. More in [Examples](../examples/index.md).
 :::
 
-::: tip Scaffold the pieces
+:::: tip Scaffold the pieces
 The role check below is a contributor — `kick g contributor <name> --params "roles:string"` writes the parameterised form. For a check that must short-circuit the response, `kick g guard <name>` writes middleware instead.
 
 ::: code-group pm
@@ -30,7 +30,7 @@ bunx kick g contributor require-role --params &quot;roles:string&quot;
 :::
 
 Full flag list: [Generators](./generators.md#kick-g-contributor).
-:::
+::::
 
 ## BYO role checks — `@RequireRole` {#byo-role-checks}
 

@@ -2,7 +2,7 @@
 
 Controllers are the presentation layer in KickJS. They handle HTTP requests, delegate to use cases or services, and send responses. A controller is a class decorated with `@Controller()` that defines route handlers using method decorators.
 
-::: tip Scaffold one
+:::: tip Scaffold one
 `kick g controller <name>` writes a controller with typed `Ctx<KickRoutes...>` handlers already wired, and reruns `kick typegen` so the types exist before you open the file.
 
 ::: code-group pm
@@ -24,7 +24,7 @@ bunx kick g controller users
 :::
 
 `-m, --module <module>` places it inside a module folder. `kick g module` writes one for you as part of the module. Full flag list: [Generators](./generators.md#kick-g-controller).
-:::
+::::
 
 ## Defining a Controller
 

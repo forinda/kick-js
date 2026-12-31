@@ -30,7 +30,7 @@ The Vite-only `envWatchPlugin` moved to `@forinda/kickjs-vite`:
 import { envWatchPlugin } from '@forinda/kickjs-vite'
 ```
 
-::: warning Deprecated package
+:::: warning Deprecated package
 `@forinda/kickjs-config` still exists as a thin re-export shim for one
 release so existing apps don't break — it will be **removed in v3**.
 Migrate to `@forinda/kickjs` now.
@@ -60,4 +60,4 @@ bun add dotenv
 
 Apps that load env via the shell, Docker, or a secret manager don't need
 `dotenv` at all.
-:::
+::::
