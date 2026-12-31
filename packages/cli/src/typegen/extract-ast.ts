@@ -39,6 +39,7 @@ import {
   type ModuleMount,
   type SchemaRef,
 } from './scanner'
+import { DEFAULT_MOUNT_SCOPE, mountScopeOf, type MountScope } from './mount-scope'
 
 // scanner.ts ⇄ extract-ast.ts is an import cycle (scanner calls
 // extractFileAst; we need its DECORATOR_NAMES). Type imports are erased,
@@ -928,10 +929,64 @@ function collectMounts(fn: Node, out: ModuleMount[]): void {
       if (id && /^[A-Z]/.test(id)) controllers.push(id)
     }
   })
+  const scopes = collectMountScopes(fn)
   const n = Math.min(paths.length, controllers.length)
   for (let i = 0; i < n; i++) {
-    out.push({ controller: controllers[i], mountPath: paths[i] })
+    out.push({
+      controller: controllers[i],
+      mountPath: paths[i],
+      scope: scopes.get(controllers[i]) ?? DEFAULT_MOUNT_SCOPE,
+    })
   }
+}
+
+/**
+ * `Controller → scope` from a routes() body, read per mount literal
+ * (forinda/kick-js#1231). The zip above pairs path with controller
+ * positionally; `prefix` / `version` cannot join that zip, because a mount
+ * that omits them would shift every later entry's flags onto the wrong
+ * mount. They are read off the object literal that declares the
+ * controller instead, so an omission costs nothing. First mount wins,
+ * matching the mount-path rule in `joinExtracts`.
+ */
+function collectMountScopes(fn: Node): Map<string, MountScope> {
+  const scopes = new Map<string, MountScope>()
+  walk(fn.body, (node) => {
+    if (node.type !== 'ObjectExpression') return
+    let controller: string | null = null
+    let prefixDropped = false
+    let version: number | false | undefined
+    for (const prop of (node as { properties?: Node[] }).properties ?? []) {
+      if (prop.type !== 'Property') continue
+      const key = identifierName(prop.key)
+      if (key === 'controller') {
+        const id = identifierName(prop.value)
+        if (id && /^[A-Z]/.test(id)) controller = id
+      } else if (key === 'prefix') {
+        if (literalValue(prop.value) === false) prefixDropped = true
+      } else if (key === 'version') {
+        const value = literalValue(prop.value)
+        if (value === false || typeof value === 'number') version = value
+      }
+    }
+    if (controller === null || scopes.has(controller)) return
+    scopes.set(
+      controller,
+      mountScopeOf({
+        ...(prefixDropped ? { prefix: false as const } : {}),
+        ...(version === undefined ? {} : { version }),
+      }),
+    )
+  })
+  return scopes
+}
+
+/** A boolean or numeric literal's value; `undefined` for anything else. */
+function literalValue(node: unknown): boolean | number | undefined {
+  const n = node as { type?: string; value?: unknown } | null
+  if (!n || n.type !== 'Literal') return undefined
+  if (typeof n.value === 'boolean' || typeof n.value === 'number') return n.value
+  return undefined
 }
 
 /**
