@@ -64,14 +64,25 @@ export function mountScopeInterfaceName(scope: MountScope): string {
     case 'root':
       return 'Root'
     default: {
-      const apiVersioned = /^api-v(\d+)$/.exec(scope)
-      if (apiVersioned) return `ApiV${apiVersioned[1]}`
-      const rootVersioned = /^root-v(\d+)$/.exec(scope)
-      if (rootVersioned) return `RootV${rootVersioned[1]}`
+      const apiVersioned = /^api-v(.+)$/.exec(scope)
+      if (apiVersioned) return `ApiV${identifierSuffix(apiVersioned[1] as string)}`
+      const rootVersioned = /^root-v(.+)$/.exec(scope)
+      if (rootVersioned) return `RootV${identifierSuffix(rootVersioned[1] as string)}`
       // Unreachable for MountScope values; keeps the switch total.
       return 'Api'
     }
   }
+}
+
+/**
+ * A version as an identifier fragment. `version` is typed `number | false`,
+ * so `1.5` and `-1` are as legal as `2` and reach the runtime path intact.
+ * Anything an identifier cannot hold becomes `_`, which keeps every distinct
+ * version on its own interface — mapping an unexpected one back to `Api`
+ * merged two bases into one declaration and skipped the duplicate check.
+ */
+function identifierSuffix(version: string): string {
+  return version.replace(/[^0-9A-Za-z]/g, '_')
 }
 
 /** A human-readable description of the base a scope mounts under. */
@@ -86,9 +97,9 @@ export function mountScopeBaseDescription(scope: MountScope): string {
     case 'root':
       return 'the site root'
     default: {
-      const apiVersioned = /^api-v(\d+)$/.exec(scope)
+      const apiVersioned = /^api-v(.+)$/.exec(scope)
       if (apiVersioned) return `{apiPrefix}/v${apiVersioned[1]}`
-      const rootVersioned = /^root-v(\d+)$/.exec(scope)
+      const rootVersioned = /^root-v(.+)$/.exec(scope)
       if (rootVersioned) return `/v${rootVersioned[1]}`
       return '{apiPrefix}/v{defaultVersion}'
     }

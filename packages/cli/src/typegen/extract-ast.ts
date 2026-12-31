@@ -935,22 +935,43 @@ function collectMounts(fn: Node, out: ModuleMount[]): void {
     out.push({
       controller: controllers[i],
       mountPath: paths[i],
-      scope: scopes.get(controllers[i]) ?? DEFAULT_MOUNT_SCOPE,
+      scope: scopeForMount(scopes, controllers[i], i),
     })
   }
 }
 
+/** One mount literal's controller and the base it declares. */
+interface MountScopeEntry {
+  controller: string
+  scope: MountScope
+}
+
 /**
- * `Controller → scope` from a routes() body, read per mount literal
- * (forinda/kick-js#1231). The zip above pairs path with controller
+ * The scope of the i-th mount. The entries come from the same traversal
+ * order as `controllers`, so the i-th normally lines up; a body the walk
+ * reads in another order falls back to the first entry naming that
+ * controller, and an unreadable one to the default base.
+ */
+function scopeForMount(entries: MountScopeEntry[], controller: string, index: number): MountScope {
+  const positional = entries[index]
+  if (positional && positional.controller === controller) return positional.scope
+  return entries.find((entry) => entry.controller === controller)?.scope ?? DEFAULT_MOUNT_SCOPE
+}
+
+/**
+ * Every mount literal's `{ controller, scope }` from a routes() body, in
+ * order (forinda/kick-js#1231). The zip above pairs path with controller
  * positionally; `prefix` / `version` cannot join that zip, because a mount
  * that omits them would shift every later entry's flags onto the wrong
- * mount. They are read off the object literal that declares the
- * controller instead, so an omission costs nothing. First mount wins,
- * matching the mount-path rule in `joinExtracts`.
+ * mount. They are read off the object literal that declares the controller
+ * instead, so an omission costs nothing.
+ *
+ * One entry per mount, not per controller: a controller mounted twice —
+ * once outside the API base, once under it — has a scope per mount, and
+ * collapsing them moved its API routes out of `KickRoutes.Api`.
  */
-function collectMountScopes(fn: Node): Map<string, MountScope> {
-  const scopes = new Map<string, MountScope>()
+function collectMountScopes(fn: Node): MountScopeEntry[] {
+  const entries: MountScopeEntry[] = []
   walk(fn.body, (node) => {
     if (node.type !== 'ObjectExpression') return
     let controller: string | null = null
@@ -969,16 +990,16 @@ function collectMountScopes(fn: Node): Map<string, MountScope> {
         if (value === false || typeof value === 'number') version = value
       }
     }
-    if (controller === null || scopes.has(controller)) return
-    scopes.set(
+    if (controller === null) return
+    entries.push({
       controller,
-      mountScopeOf({
+      scope: mountScopeOf({
         ...(prefixDropped ? { prefix: false as const } : {}),
         ...(version === undefined ? {} : { version }),
       }),
-    )
+    })
   })
-  return scopes
+  return entries
 }
 
 /** A boolean or numeric literal's value; `undefined` for anything else. */

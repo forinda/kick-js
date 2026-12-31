@@ -1,4 +1,6 @@
-import path from 'node:path'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path, { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
@@ -46,6 +48,14 @@ describe('mountScopeOf', () => {
     expect(mountScopeInterfaceName('api-v2')).toBe('ApiV2')
     expect(mountScopeInterfaceName('root-v2')).toBe('RootV2')
   })
+
+  it('gives a version an identifier can not hold its own interface anyway', () => {
+    // `version` is typed `number | false`, so these reach the runtime path.
+    // Naming them `Api` merged unrelated bases into one declaration.
+    expect(mountScopeInterfaceName(mountScopeOf({ version: 1.5 }))).toBe('ApiV1_5')
+    expect(mountScopeInterfaceName(mountScopeOf({ prefix: false, version: -1 }))).toBe('RootV_1')
+    expect(mountScopeInterfaceName(mountScopeOf({ version: 1.5 }))).not.toBe('Api')
+  })
 })
 
 describe('extractModuleMounts — per-mount scope', () => {
@@ -69,6 +79,54 @@ describe('extractModuleMounts — per-mount scope', () => {
       { controller: 'HealthController', mountPath: '/health', scope: 'root-versioned' },
       { controller: 'WebhooksController', mountPath: '/webhooks', scope: 'api-unversioned' },
       { controller: 'LegacyController', mountPath: '/legacy', scope: 'api-v2' },
+    ])
+  })
+
+  it('ignores a commented-out mount option', () => {
+    const source = `
+      export class MemesModule implements AppModule {
+        routes() {
+          return {
+            path: '/memes',
+            controller: MemesController,
+            // prefix: false, version: false
+          }
+        }
+      }
+    `
+    // A line that does not run must not move the route out of the API base.
+    expect(extractModuleMounts(source)).toEqual([
+      { controller: 'MemesController', mountPath: '/memes', scope: 'api' },
+    ])
+  })
+
+  it('ignores a block-commented mount option but keeps `//` inside a path', () => {
+    const source = `
+      export class ProxyModule implements AppModule {
+        routes() {
+          return {
+            path: '/proxy//upstream',
+            /* prefix: false, */ version: false,
+            controller: ProxyController,
+          }
+        }
+      }
+    `
+    expect(extractModuleMounts(source)).toEqual([
+      { controller: 'ProxyController', mountPath: '/proxy//upstream', scope: 'api-unversioned' },
+    ])
+  })
+
+  it('reads a decimal version whole, not its leading digits', () => {
+    const source = `
+      export class HalfModule implements AppModule {
+        routes() {
+          return { path: '/half', version: 1.5, controller: HalfController }
+        }
+      }
+    `
+    expect(extractModuleMounts(source)).toEqual([
+      { controller: 'HalfController', mountPath: '/half', scope: 'api-v1.5' },
     ])
   })
 
@@ -106,6 +164,82 @@ describe('extractFileAst — per-mount scope', () => {
       { controller: 'PagesController', mountPath: '/', scope: 'root' },
       { controller: 'MemesController', mountPath: '/memes', scope: 'api' },
     ])
+  })
+})
+
+describe('extractFileAst — a controller mounted twice', () => {
+  it('records a scope per mount, not per controller', () => {
+    const source = `
+      import { DualController } from './dual.controller'
+
+      export class DualModule {
+        routes() {
+          return [
+            { path: '/pages', prefix: false, version: false, controller: DualController },
+            { path: '/dual', controller: DualController },
+          ]
+        }
+      }
+    `
+    const extract = extractFileAst(source, '/repo/src/modules/dual/dual.module.ts', '/repo')
+    expect(extract?.moduleMounts).toEqual([
+      { controller: 'DualController', mountPath: '/pages', scope: 'root' },
+      { controller: 'DualController', mountPath: '/dual', scope: 'api' },
+    ])
+  })
+})
+
+describe('joinExtracts — a controller mounted under two bases', () => {
+  it('keeps its default-scope routes in Api rather than following the first mount', async () => {
+    // A controller mounted at the site root AND at the API base exists at
+    // both at runtime. One scope per controller has to pick: picking the
+    // first mount would drop the API endpoint out of `Api` and `kickRpc`,
+    // where it was before mount scopes existed.
+    const { scanProject } = await import('../src/typegen/scanner')
+    const dir = await mkdtemp(join(tmpdir(), 'kick-mount-scope-'))
+    try {
+      await mkdir(join(dir, 'src/modules/dual'), { recursive: true })
+      await writeFile(
+        join(dir, 'src/modules/dual/dual.controller.ts'),
+        `import { Controller, Get } from '@forinda/kickjs'
+` +
+          `@Controller()
+` +
+          `export class DualController {
+` +
+          `  @Get('/')
+  list(ctx: any) { return ctx.json([]) }
+` +
+          `}
+`,
+      )
+      await writeFile(
+        join(dir, 'src/modules/dual/dual.module.ts'),
+        `import { DualController } from './dual.controller'
+` +
+          `export class DualModule {
+` +
+          `  routes() {
+` +
+          `    return [
+` +
+          `      { path: '/pages', prefix: false, version: false, controller: DualController },
+` +
+          `      { path: '/dual', controller: DualController },
+` +
+          `    ]
+` +
+          `  }
+` +
+          `}
+`,
+      )
+      const result = await scanProject({ root: join(dir, 'src'), cwd: dir })
+      expect(result.routes).toHaveLength(1)
+      expect(result.routes[0]?.mountScope).toBe('api')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })
 

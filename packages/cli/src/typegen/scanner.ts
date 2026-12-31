@@ -586,8 +586,13 @@ const CONTROLLER_FIELD_REGEX = /\bcontroller\s*:\s*([A-Z]\w*)\b/g
 /** Match `prefix: false` on a mount — the only accepted value. */
 const PREFIX_FIELD_REGEX = /\bprefix\s*:\s*false\b/
 
-/** Match `version: false` or `version: 2` on a mount. */
-const VERSION_FIELD_REGEX = /\bversion\s*:\s*(false|\d+)\b/
+/**
+ * Match `version: false` or a numeric `version: 2` on a mount. Decimals and
+ * a leading sign are matched too: `version` is typed `number | false`, and a
+ * partial match (`1` out of `1.5`) would file the mount under another
+ * version's base.
+ */
+const VERSION_FIELD_REGEX = /\bversion\s*:\s*(false|-?\d+(?:\.\d+)?)/
 
 /**
  * Match the start of an `import.meta.glob(...)` call. The first arg
@@ -790,7 +795,7 @@ function enclosingObjectLiteral(body: string, index: number): string {
   if (start < 0) return ''
   const end = findBalancedBrace(body, start)
   if (end < 0) return ''
-  const inner = body.slice(start + 1, end)
+  const inner = stripComments(body.slice(start + 1, end))
   let out = ''
   let nested = 0
   for (const ch of inner) {
@@ -803,6 +808,51 @@ function enclosingObjectLiteral(body: string, index: number): string {
       continue
     }
     if (nested === 0) out += ch
+  }
+  return out
+}
+
+/**
+ * Drop `//` and block comments, leaving string literals alone. A mount's
+ * options are read by regex, so a commented-out `prefix: false` would
+ * otherwise move the route to another scope — out of `KickRoutes.Api` and
+ * `kickRpc` — on the strength of a line that does not run. Quotes are
+ * tracked because a path may legitimately contain `//`.
+ */
+function stripComments(text: string): string {
+  let out = ''
+  let quote: string | null = null
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i] as string
+    if (quote !== null) {
+      out += ch
+      if (ch === '\\') {
+        // Keep the escaped character with its backslash, whatever it is.
+        i++
+        if (i < text.length) out += text[i]
+      } else if (ch === quote) {
+        quote = null
+      }
+      continue
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch
+      out += ch
+      continue
+    }
+    if (ch === '/' && text[i + 1] === '/') {
+      const newline = text.indexOf('\n', i)
+      if (newline < 0) break
+      i = newline - 1
+      continue
+    }
+    if (ch === '/' && text[i + 1] === '*') {
+      const close = text.indexOf('*/', i + 2)
+      if (close < 0) break
+      i = close + 1
+      continue
+    }
+    out += ch
   }
   return out
 }
@@ -2009,14 +2059,29 @@ function joinExtracts(files: string[], extracts: (FileExtract | null)[]): Omit<S
   // multi-mount controllers — typically share the prefix shape).
   const mountPathByController = new Map<string, string>()
   // forinda/kick-js#1231 — and the base that mount hangs off, so the flat
-  // route maps can be keyed per scope. Same first-mount-wins rule.
+  // route maps can be keyed per scope.
+  //
+  // NOT first-mount-wins, unlike the path above: a controller mounted twice,
+  // once at the API base and once outside it, exists at both at runtime, and
+  // one scope per controller has to pick one. Picking the first would move
+  // its default-scope routes out of `KickRoutes.Api` and `kickRpc`, where
+  // they were before this field existed and where the typed client's
+  // `baseUrl` does reach them. So the default scope wins whenever any mount
+  // declares it. (The mount PATH collapses first-wins regardless — that
+  // predates this change; a multi-mount controller has always been emitted
+  // under its first mount's path.)
   const mountScopeByController = new Map<string, MountScope>()
   for (const extract of extracts) {
     if (!extract) continue
     for (const { controller, mountPath, scope } of extract.moduleMounts) {
-      if (!mountPathByController.has(controller)) {
-        mountPathByController.set(controller, mountPath)
-        mountScopeByController.set(controller, scope ?? DEFAULT_MOUNT_SCOPE)
+      if (!mountPathByController.has(controller)) mountPathByController.set(controller, mountPath)
+      const declared = scope ?? DEFAULT_MOUNT_SCOPE
+      const known = mountScopeByController.get(controller)
+      if (
+        known === undefined ||
+        (known !== DEFAULT_MOUNT_SCOPE && declared === DEFAULT_MOUNT_SCOPE)
+      ) {
+        mountScopeByController.set(controller, declared)
       }
     }
   }
