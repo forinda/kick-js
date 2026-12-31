@@ -1,5 +1,34 @@
 # @forinda/kickjs-cli
 
+## 8.20.0
+
+### Minor Changes
+
+- [#1232](https://github.com/forinda/kick-js/pull/1232) [`80b8777`](https://github.com/forinda/kick-js/commit/80b8777d30d9c2cf2747316f0a29522330868f59) Thanks [@forinda](https://github.com/forinda)! - typegen: key the flat route maps per mount scope, so a `prefix: false` mount no longer collides with a prefixed one
+  
+  `KickRoutes.Api` keys leave the bootstrap `/api/v{n}` prefix out — it is not statically scannable — so a module mounted with `prefix: false` and an ordinary API module at the same path produced the same key. One of them was dropped from the map with a "duplicate route … resolve the conflict in the modules" warning naming a conflict that does not exist: the two can never collide at runtime.
+  
+  Routes are now grouped by the base their mount declares, and each base gets its own map:
+  
+  | Mount                                               | Runtime base | Map                         |
+  | --------------------------------------------------- | ------------ | --------------------------- |
+  | `{ path: '/tasks' }`                                | `/api/v1`    | `KickRoutes.Api`            |
+  | `{ path: '/tasks', version: false }`                | `/api`       | `KickRoutes.ApiUnversioned` |
+  | `{ path: '/tasks', prefix: false }`                 | `/v1`        | `KickRoutes.RootVersioned`  |
+  | `{ path: '/tasks', prefix: false, version: false }` | `/`          | `KickRoutes.Root`           |
+  | `{ path: '/tasks', version: 2 }`                    | `/api/v2`    | `KickRoutes.ApiV2`          |
+  
+  A duplicate is reported within one base only, and names which base it collided under. `ctx.urlFor` covers every base; `kickRpc` covers `KickRoutes.Api` alone, since `createRpc` builds its URLs off one `baseUrl`.
+  
+  **Breaking for one case:** a route mounted outside the API base used to appear in `KickRoutes.Api` (keyed as if it were under `baseUrl`, and typed as whichever route won the collision). Those keys move to the map for their base.
+
+### Patch Changes
+
+- [#1240](https://github.com/forinda/kick-js/pull/1240) [`7e33e0b`](https://github.com/forinda/kick-js/commit/7e33e0bbf1bc412c95a26b9d6fa3570cb1c3ad56) Thanks [@forinda](https://github.com/forinda)! - Takes the patched `glob` (`^15.0.20`): versions from 9.2.0 to 15.0.13 could bypass `childrenIgnored()` for literal path prefixes ([GHSA-w4g8-mp59-hhc3](https://github.com/advisories/GHSA-w4g8-mp59-hhc3)). The CLI uses it to collect assets and to type them, and it was the only `pnpm audit` finding in a dependency the CLI actually ships.
+- Updated dependencies [[`bdca3e1`](https://github.com/forinda/kick-js/commit/bdca3e17a8b78dcd9095f46b4f93f4891b63f0d6)]:
+  - @forinda/kickjs@10.15.1
+  - @forinda/kickjs-db@9.0.4
+
 ## 8.19.8
 
 ### Patch Changes
