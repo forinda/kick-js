@@ -18,7 +18,7 @@
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "clarusjs": "0.44.4",
-    "vite": "^8.4.5"
+    "vite": "^8.4.6"
   },
   "engines": {
     "node": ">=22.12"
