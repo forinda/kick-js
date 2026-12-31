@@ -42,8 +42,9 @@ packages/               # Workspace packages (@forinda/kickjs* on npm unless pri
   di/                   # @forinda/kickjs-di — the DI container + DI decorators;
                         #   kickjs depends on it (`workspace:^` → a caret range when
                         #   published, so package managers can dedupe) and re-exports it.
-                        #   The global container lives on globalThis so two copies share
-                        #   one — see CONTAINER_CONTRACT in packages/di/src/container.ts
+                        #   The process-wide DI state (container, hooks, decorator
+                        #   registry) lives on globalThis so two copies share it —
+                        #   see packages/di/src/shared-state.ts
   schema/               # Schema-agnostic validation (Zod/Valibot/Yup/StdSchema)
   swagger/              # OpenAPI from decorators + declared response schemas
   db/                   # kick/db code-first database family — dialects ship as

@@ -8,7 +8,7 @@
  * is what this guard warns about. The same file evaluated again (HMR, a test
  * re-import) is one copy, not two.
  */
-import { CONTAINER_CONTRACT } from './container'
+import { CONTAINER_CONTRACT } from './shared-state'
 
 const KEY = Symbol.for('@forinda/kickjs-di:loaded-from')
 

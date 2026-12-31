@@ -2,7 +2,7 @@
 
 The dependency injection container KickJS is built on: typed tokens, class decorators, singleton / transient / request scopes, and registrations that survive HMR. It has no HTTP code and no Node-only imports.
 
-**In a KickJS app you already have it.** `@forinda/kickjs` depends on the exact version and re-exports all of it, so import from `@forinda/kickjs` as the [DI guide](../guide/dependency-injection.md) shows. Don't add `@forinda/kickjs-di` next to it: two installed copies each keep their own container (see [One copy only](#one-copy-only)).
+**In a KickJS app you already have it.** `@forinda/kickjs` depends on it and re-exports all of it, so import from `@forinda/kickjs` as the [DI guide](../guide/dependency-injection.md) shows. Don't add `@forinda/kickjs-di` next to it — a second copy is at best wasted bytes (see [Two copies in one tree](#two-copies-in-one-tree)).
 
 This page is for using the container **without** the framework: a CLI, a worker, a script, another HTTP server.
 
@@ -191,31 +191,42 @@ In a KickJS app, `kick typegen` does this for you.
 
 ## Two copies in one tree
 
-You do not install this package — `@forinda/kickjs` carries it. That also means
-you cannot dedupe it directly: two `@forinda/kickjs` versions anywhere in the
-tree (one pulled by the app, another by a `@forinda/kickjs-*` package) bring a
-copy of this one each.
+Using this package on its own, as the rest of this page does, one copy is
+yours to control: `pnpm why @forinda/kickjs-di` names whatever pulled a
+second.
 
-So the container does not live in the module scope that a duplicate would
-split. It lives on `globalThis`, and every copy that agrees on the container
-contract resolves against the same one — a class decorated against either copy
-is registered in the container both read. The duplicate costs bytes, nothing
-more, and the package says so at `console.debug`:
+In a KickJS app it is not. You do not install this package there —
+`@forinda/kickjs` carries it — and that also means you cannot dedupe it
+directly: two `@forinda/kickjs` versions anywhere in the tree (one pulled by
+the app, another by a `@forinda/kickjs-*` package) bring a copy of this one
+each.
+
+Either way, nothing the DI layer treats as process-wide lives in the module
+scope that a duplicate would split. The container, its runtime hooks (the
+logger, error factory, env resolver, request-store provider and property
+injectors) and the decorator registry all live on `globalThis`, and every copy
+that agrees on the container contract shares all three. So a class decorated
+against either copy is registered in the container both read, a request store
+installed by either is the one both resolve through, and `Container.reset()`
+in either replays every copy's registrations. The duplicate costs bytes,
+nothing more, and the package says so at `console.debug`:
 
 ```
 @forinda/kickjs-di is loaded twice but the copies share one container:
 ```
 
 Copies that do **not** agree on the contract — one of them predates the shared
-container, or a future version changes its shape — keep a container each, and
+state, or a future version changes its shape — keep a state each, and
 registrations split between them with no error. That case warns:
 
 ```
 @forinda/kickjs-di is loaded twice, and the two copies cannot share a container:
 ```
 
-Fix it where it comes from: `pnpm why @forinda/kickjs` (npm: `npm ls
-@forinda/kickjs`, yarn: `yarn why @forinda/kickjs`), then align the versions
-— including the ones your other `@forinda/kickjs-*` packages depend on. A
-direct dependency on `@forinda/kickjs-di` is still worth removing; let
+Fix it where it comes from. Standalone, ask about this package:
+`pnpm why @forinda/kickjs-di` (npm: `npm ls @forinda/kickjs-di`, yarn: `yarn
+why @forinda/kickjs-di`). In a KickJS app the copies follow the framework, so
+ask about that instead — `pnpm why @forinda/kickjs` — and align the versions,
+including the ones your other `@forinda/kickjs-*` packages depend on. There,
+a direct dependency on `@forinda/kickjs-di` is also worth removing; let
 `@forinda/kickjs` bring it.

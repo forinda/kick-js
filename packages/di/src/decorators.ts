@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { DI_METADATA as METADATA, Scope, type BuilderOf, type ServiceOptions } from './interfaces'
 import { installDecoratorHooks, type KickJsRegistry } from './container'
+import { decoratorState } from './shared-state'
 import { setClassMeta, setInMetaMap, setInMetaRecord } from './metadata'
 
 // ── Decorator Registration System ───────────────────────────────────────
@@ -13,26 +14,29 @@ import { setClassMeta, setInMetaMap, setInMetaRecord } from './metadata'
 // fresh container. This ensures @Service, @Controller, @Repository, etc.
 // all survive HMR without manual re-registration.
 
-type PendingRegistration = { target: any; scope: Scope }
-const pendingRegistrations: PendingRegistration[] = []
-// Keyed by class name to prevent memory leaks during HMR — new class with
-// the same name replaces the old entry instead of accumulating references.
-const allRegistrations = new Map<string, { target: any; scope: Scope }>()
-let containerRef: any = null
+// The queue, the registry and the container decorators register into all
+// live in `shared-state.ts`, on `globalThis`, next to the container itself
+// (forinda/kick-js#1230). Keeping them in module scope while the container
+// was shared broke both directions: a class decorated against one copy
+// stayed queued if only the other copy called `getInstance()`, and a
+// `reset()` in one copy replaced the shared container while replaying only
+// its own registry — so the other copy's services vanished and its later
+// decorations registered into a container nothing resolved through.
 
 function flushPending(container: any): void {
-  containerRef = container
-  for (const { target, scope } of pendingRegistrations) {
+  const state = decoratorState()
+  state.containerRef = container
+  for (const { target, scope } of state.pending) {
     if (!container.has(target)) {
       container.register(target, target, scope)
     }
   }
-  pendingRegistrations.length = 0
+  state.pending.length = 0
 }
 
 /** Replay every decorator registration onto a container. */
 function seed(container: any): void {
-  for (const [, { target, scope }] of allRegistrations) {
+  for (const [, { target, scope }] of decoratorState().all) {
     if (!container.has(target)) {
       container.register(target, target, scope)
     }
@@ -46,7 +50,7 @@ installDecoratorHooks({
   // registrations on the fresh container. This handles HMR where the container
   // is wiped but not all decorated modules are re-evaluated.
   onReset: (container) => {
-    containerRef = container
+    decoratorState().containerRef = container
     seed(container)
   },
   // On Container.create(), seed the same way but leave `containerRef` alone: an
@@ -118,16 +122,17 @@ export function registerInjectable(target: any, scope: Scope): void {
   // Track in persistent registry — survives Container.reset() for HMR replay.
   // Keyed by name so HMR class re-creation replaces the old entry.
   const name = target.name || String(target)
-  allRegistrations.set(name, { target, scope })
+  const state = decoratorState()
+  state.all.set(name, { target, scope })
 
-  if (containerRef) {
+  if (state.containerRef) {
     // Container already initialized — register immediately
-    if (!containerRef.has(target)) {
-      containerRef.register(target, target, scope)
+    if (!state.containerRef.has(target)) {
+      state.containerRef.register(target, target, scope)
     }
   } else {
     // Container not ready yet — queue for later
-    pendingRegistrations.push({ target, scope })
+    state.pending.push({ target, scope })
   }
 }
 

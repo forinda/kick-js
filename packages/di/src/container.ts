@@ -18,6 +18,7 @@ import {
   getMethodMetaOrUndefined,
 } from './metadata'
 import { isInjectionToken, type InjectionToken } from './token'
+import { diHooks, diState } from './shared-state'
 
 /** Internal registration entry that tracks how a dependency should be resolved */
 interface Registration {
@@ -133,72 +134,17 @@ interface PersistentStore {
 }
 
 /**
- * The process-wide container, shared across copies of this package.
- *
- * Two installed copies each keep their own module scope, so a `static
- * instance` field gives each its own container: half the app's registrations
- * end up in one container and the resolutions in the other, with no error
- * (forinda/kick-js#1230). An adopter cannot prevent that — `@forinda/kickjs`
- * carries this package as a dependency, so two kickjs versions anywhere in a
- * tree mean two di copies, whatever the adopter's own manifest says.
- *
- * The container therefore lives on `globalThis`, next to the persistent
- * store that already crosses copies, and every copy that agrees on
- * {@link CONTAINER_CONTRACT} resolves against the same one.
+ * The process-wide container lives in `shared-state.ts`, on `globalThis`,
+ * together with the hooks below and the decorator registry — see that module
+ * for why all three travel together (forinda/kick-js#1230).
  */
-const SHARED_CONTAINER_KEY = Symbol.for('@forinda/kickjs-di:global-container')
-
-/**
- * The version of the container's cross-copy contract. Bump it in the same
- * change that alters what a *consumer* of a shared container may call on it
- * — a new method a sibling copy's code would invoke, or a change to the
- * meaning of one. Copies that disagree on it do NOT share: an older copy
- * must never be handed a container whose shape it predates, because the
- * resulting `TypeError` is worse than the isolation it replaced. Copies
- * that disagree fall back to one container each, which is the behaviour
- * this whole mechanism replaces, and `instance-guard.ts` says so.
- *
- * Exported for `instance-guard.ts` only; not part of the package's entry.
- */
-export const CONTAINER_CONTRACT = 1
-
-interface SharedContainerSlot {
-  contract: number
-  container: Container
-}
-
-/**
- * This copy's own container — used only when the shared slot is held by a
- * copy on a different contract.
- */
-let ownGlobalContainer: Container | undefined
-
-function sharedSlot(): SharedContainerSlot | undefined {
-  return (globalThis as Record<symbol, unknown>)[SHARED_CONTAINER_KEY] as
-    | SharedContainerSlot
-    | undefined
-}
-
-/** The process-wide container, or `undefined` before the first one exists. */
 function readGlobalContainer(): Container | undefined {
-  const slot = sharedSlot()
-  if (slot && slot.contract === CONTAINER_CONTRACT) return slot.container
-  return ownGlobalContainer
+  return (diState().container as Container | null) ?? undefined
 }
 
-/**
- * Publish `container` as the process-wide one. A slot another contract
- * already holds is left alone — see {@link CONTAINER_CONTRACT}.
- */
+/** Publish `container` as the process-wide one. */
 function writeGlobalContainer(container: Container): void {
-  const slot = sharedSlot()
-  if (!slot || slot.contract === CONTAINER_CONTRACT) {
-    ;(globalThis as Record<symbol, unknown>)[SHARED_CONTAINER_KEY] = {
-      contract: CONTAINER_CONTRACT,
-      container,
-    } satisfies SharedContainerSlot
-  }
-  ownGlobalContainer = container
+  diState().container = container
 }
 
 function getPersistentStore(): PersistentStore {
@@ -241,24 +187,12 @@ export type PropertyInjector = (config: any, prop: string) => () => unknown
  * The container's process-wide hooks, set through `Container.set*`. Kept out
  * of the class so they're not part of its public shape.
  */
-const hooks = {
-  logger: defaultLogger as DiLogger,
-  errorFactory: diError as ErrorFactory,
-  envResolver: null as EnvResolver | null,
-  requestStoreProvider: null as RequestStoreProvider | null,
-  propertyInjectors: new Map<string, PropertyInjector>(),
-  /** The decorators module's: flush registrations queued before the container existed. */
-  onReady: null as ((container: Container) => void) | null,
-  /** The decorators module's: re-target and re-seed after a reset. */
-  onReset: null as ((container: Container) => void) | null,
-  /**
-   * The decorators module's: seed a NEWLY CREATED container with the decorator
-   * registrations, without adopting it as the global one. `onReset` does both;
-   * an isolated container must only have the first half, or it would capture
-   * every subsequent decorator registration in the process.
-   */
-  onCreate: null as ((container: Container) => void) | null,
-}
+// The container's runtime hooks: shared with every copy of this package on
+// the same contract, so a copy that adopts another's container configures
+// the container it actually resolves through. A module-local object left
+// `setRequestStoreProvider` writing where the adopted container never reads,
+// and REQUEST-scoped resolution threw KICK002 on a configured app.
+const hooks = diHooks()
 
 /**
  * Wire the decorators module into the container's lifecycle. Package-internal:
