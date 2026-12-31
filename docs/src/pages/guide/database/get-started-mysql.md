@@ -55,7 +55,7 @@ Give `.env.test` a `DATABASE_URL` too — it's read _instead of_ `.env` under vi
 
 The CLI connects to Postgres on its own; for MySQL, hand it an `adapter` factory:
 
-::: code-group
+::: code-group db-config
 
 ```ts [kick.config.ts]
 import { defineConfig } from '@forinda/kickjs-cli'

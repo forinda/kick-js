@@ -35,7 +35,7 @@ vite.client.config.ts   # production builds of the pages
 
 ## Add it to an existing app
 
-::: code-group
+::: code-group client
 
 ```bash [React]
 pnpm add @forinda/kickjs-inertia @inertiajs/react react react-dom
@@ -119,7 +119,7 @@ export class PagesModule implements AppModule {
 
 ### The browser entry
 
-::: code-group
+::: code-group client
 
 ```tsx [React]
 // src/client/main.tsx
@@ -277,7 +277,7 @@ The first visit gets HTML; every later visit from Inertia gets the same page as 
 
 On the page, wrap a deferred prop in Inertia's `<Deferred>`:
 
-::: code-group
+::: code-group client
 
 ```tsx [React]
 <Deferred data="stats" fallback={<p>Loading stats…</p>}>
@@ -335,7 +335,7 @@ index(ctx: RequestContext) {
 }
 ```
 
-::: code-group
+::: code-group client
 
 ```tsx [React]
 <InfiniteScroll data="posts">
@@ -372,7 +372,7 @@ index(ctx: RequestContext) {
 
 Declare the body schema on the route as usual. With `onError: inertiaErrorHandler()`, a failed check on an Inertia visit redirects back to the form, and the messages arrive as `props.errors` — which `useForm` exposes as `form.errors`:
 
-::: code-group
+::: code-group client
 
 ```tsx [React]
 const form = useForm({ title: '' })
@@ -436,7 +436,7 @@ create(ctx: RequestContext) {
 }
 ```
 
-::: code-group
+::: code-group client
 
 ```tsx [React]
 const form = useForm('post', '/users', { name: '', email: '' })
@@ -638,7 +638,7 @@ export class SeoController {
 
 Pass `ssr: { entry }` and give that file a default export that renders a page. React renders with `react-dom/server`, Vue with `createSSRApp` and `vue/server-renderer`, Svelte with `svelte/server`:
 
-::: code-group
+::: code-group client
 
 ```tsx [React]
 // src/client/ssr.tsx
@@ -741,7 +741,7 @@ Then make Tailwind the stylesheet:
 
 Classes work in any page or component:
 
-::: code-group
+::: code-group client
 
 ```tsx [React]
 <h1 className="text-3xl font-bold text-sky-600">{title}</h1>

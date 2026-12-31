@@ -64,7 +64,7 @@ const envSchema = fromZod(
 
 ## 4. Mount the db CLI
 
-::: code-group
+::: code-group db-config
 
 ```ts [kick.config.ts]
 import { defineConfig } from '@forinda/kickjs-cli'
