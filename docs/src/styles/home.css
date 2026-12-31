@@ -1,5 +1,11 @@
 /* The home page: hero and feature grid, ported from the VitePress theme (HomeHero.vue, styles.css). */
 .home {
+  /*
+   * .hero-bg bleeds 24px past the hero on each side for its gradients; without this the
+   * right-hand bleed widens the document and the page gets a horizontal scrollbar at
+   * viewports near the 1440px page width. Clipping keeps the bleed inside the page.
+   */
+  overflow-x: clip;
   --kick-blue: #3b82f6;
   --kick-purple: #8b5cf6;
   --kick-green: #10b981;
@@ -119,7 +125,13 @@
 }
 .hero-code {
   flex: 1;
-  max-width: 480px;
+  /*
+   * Wide enough for the sample's longest line — `import { fastifyRuntime } from
+   * '@forinda/kickjs/fastify'`, 513px with the 20px padding at 13.6px mono — so the panel
+   * doesn't clip it behind its own scrollbar. It matches .hero-content, so the two halves
+   * of the hero are the same width.
+   */
+  max-width: 560px;
   z-index: 1;
   border-radius: 12px;
   overflow: hidden;
