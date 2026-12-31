@@ -10,7 +10,9 @@
     url?: string
     description?: string
     headings?: Heading[]
-  }>(() => ({ path: '/', source: '', url: '', description: '', headings: [] }))
+    /** Full page width instead of the reading column: the home page passes it. */
+    wide?: boolean
+  }>(() => ({ path: '/', source: '', url: '', description: '', headings: [], wide: false }))
 </script>
 
 <docsTheme
@@ -21,4 +23,5 @@
   [url]="props.url"
   [description]="props.description"
   [headings]="props.headings"
+  [wide]="props.wide"
 ><slot /></docsTheme>

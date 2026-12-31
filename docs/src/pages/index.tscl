@@ -3,7 +3,7 @@
 @import codeTabs from '@clarusjs/theme-docs/code-tabs.tscl'
 @import '~/styles/home.css'
 
-<docsLayout [title]="'KickJS — Modern type-safe backend framework, powered by Vite'">
+<docsLayout [title]="'KickJS — Modern type-safe backend framework, powered by Vite'" [wide]="true">
   <div class="home">
   <section class="hero">
     <div class="hero-bg" aria-hidden="true"></div>

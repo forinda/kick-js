@@ -10,7 +10,7 @@ Under the hood the validate middleware calls `detectSchema(schema).safeParse(pay
 With `@forinda/kickjs-db`, `insertSchema(users)` / `updateSchema(users)` build the route schema from the table itself — no second declaration to keep in step. See [Validation from Tables](./db-table-schemas.md).
 :::
 
-::: tip Scaffold one
+:::: tip Scaffold one
 `kick g dto <name>` writes a schema plus its inferred type, in the shape the route decorators below expect — in whichever of the three libraries the project depends on.
 
 ::: code-group pm
@@ -32,7 +32,7 @@ bunx kick g dto create-user
 :::
 
 `-m, --module <module>` places it in a module's `dtos/` folder. Full flag list: [Generators](./generators.md#kick-g-dto).
-:::
+::::
 
 ## Inline Validation on Route Decorators
 

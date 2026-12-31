@@ -2,7 +2,7 @@
 
 KickJS provides middleware at three levels: global (applied to all requests), class-level (applied to all routes in a controller), and method-level (applied to a single route handler). Adapters can also inject middleware at specific phases of the pipeline.
 
-::: tip Scaffold one
+:::: tip Scaffold one
 `kick g middleware <name>` writes a typed middleware function, and `-m` drops it inside a module folder rather than the shared directory.
 
 ::: code-group pm
@@ -24,7 +24,7 @@ bunx kick g middleware request-timer
 :::
 
 For the short-circuiting kind, see [Guards](#guards) below. Full flag list: [Generators](./generators.md#kick-g-middleware).
-:::
+::::
 
 ## MiddlewareHandler Type
 

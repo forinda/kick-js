@@ -1,6 +1,10 @@
 {{--
   The site footer, in place of the theme's (themeDocs({ components: { footer } }) in vite.config.ts): the licence and
   copyright lines from the VitePress site, with their links.
+
+  It replaces the theme's own parts/footer.tscl outright, so it has to carry that part's class: `td-site-footer` is
+  what gives the footer its top rule, its background and its centred, padded text. Named anything else, the footer
+  renders unstyled at the left edge of the page.
 --}}
 <script lang="ts">
   // No props: the theme passes its config to this slot, but nothing here reads
@@ -9,7 +13,7 @@
   const year = new Date().getFullYear()
 </script>
 
-<footer class="site-footer">
+<footer class="td-site-footer">
   <p>
     Released under the <a href="https://github.com/forinda/kick-js/blob/main/LICENSE">MIT License</a>. Built with
     TypeScript — runs on Express, Fastify, or h3. Docs built with

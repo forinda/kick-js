@@ -2,7 +2,7 @@
 
 Every feature in a KickJS application is organized as a module. Modules register DI bindings and declare HTTP routes. Build them with the `defineModule()` factory — the same `define*` pattern used by `defineAdapter()`, `definePlugin()`, and `defineContextDecorator()`.
 
-::: tip Scaffold one
+:::: tip Scaffold one
 `kick g module <name>` writes the whole module — controller, service, repository, DTOs, tests — in the layout shown below.
 
 ::: code-group pm
@@ -24,7 +24,7 @@ bunx kick g module todos
 :::
 
 `--pattern minimal` for just a controller + module, `-m` and `--repo` for placement and the repository stub. Full flag list: [Generators](./generators.md#kick-g-module).
-:::
+::::
 
 ## defineModule
 

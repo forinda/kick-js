@@ -60,6 +60,10 @@ export default defineConfig({
           slugify: vitepressSlugify,
           layout: '/src/layouts/docs.tscl',
           components: '/src/components',
+          // Numbered lines everywhere, so prose can point at one. Shell blocks
+          // (sh, bash, console) stay unnumbered on their own — they are copied,
+          // not referred to by line — unless titled or starting with a shebang.
+          lineNumbers: true,
           container: { tag: 'callout', from: '@clarusjs/theme-docs/callout.tscl' },
           copy: { tag: 'copy', from: '@clarusjs/theme-docs/copy.tscl', label: true },
           codeGroups: { tag: 'codeTabs', from: '@clarusjs/theme-docs/code-tabs.tscl' },
